@@ -16,6 +16,8 @@ web app, sharing its design and its rules but no code. Local only: no network
 calls, no server, no account. **It never records window titles** - which app,
 and for how long, nothing more.
 
+> **Status:** in active development, built for my own setup. Updates can change the database format, so back up the data folder before updating. It needs a data folder off the Windows drive (by default `D:\PersistentData\screen-time-native`).
+
 ## What it shows
 
 - **Overview**: today (or the latest day), the daily average over days with
