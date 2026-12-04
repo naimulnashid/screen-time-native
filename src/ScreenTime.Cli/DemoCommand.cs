@@ -4,8 +4,8 @@ using ScreenTime.Core.Data;
 namespace ScreenTime.Cli;
 
 /// <summary>
-/// An invented history for screenshots: an invented laptop ("My Laptop"),
-/// generic apps, made-up days. A screenshot of the real app is a screenshot of
+/// An invented history for screenshots: an invented laptop ("My Laptop") and
+/// phone ("My Phone"), generic apps, made-up days. A screenshot of the real app is a screenshot of
 /// somebody's day.
 /// </summary>
 /// <remarks>
@@ -125,15 +125,177 @@ public static class DemoCommand
         }
         UsageDb.Checkpoint(db);
 
+        var phone = Phone(db, now);
+        UsageDb.Checkpoint(db);
+
         new Core.DeviceSettings { DeviceLabel = "My Laptop" }.Save(outDir);
         Console.WriteLine($"demo written to {outDir}");
         Console.WriteLine($"  {spans.Count} spans, {inserted} hour-segments over {HistoryDays} days");
-        if (logosFrom is not null) BorrowLogos(logosFrom, Core.AppPaths.LogosDir(outDir));
+        Console.WriteLine($"  My Phone: {phone.Written} segments ({phone.Slug})");
+        if (logosFrom is not null)
+        {
+            BorrowLogos(logosFrom, Core.AppPaths.LogosDir(outDir));
+            BorrowPhoneLogos(logosFrom, Core.AppPaths.PhoneLogosDir(outDir, phone.Slug));
+        }
         Console.WriteLine($"  point the app at it:  $env:SCREENTIME_DATA_DIR = '{outDir}'; $env:SCREENTIME_LOCAL_DIR = '{Path.Combine(outDir, "local")}'");
         return 0;
     }
 
     private static string AppPaths(string dataDir) => Core.AppPaths.DatabasePath(dataDir);
+
+    /// <summary>The phone's apps: package, label, weight. A launcher, so the pages show one left out of opens.</summary>
+    private static readonly (string Package, string Label, double Weight)[] PhoneApps =
+    [
+        ("com.google.android.youtube", "YouTube", 22),
+        ("com.whatsapp", "WhatsApp", 18),
+        ("com.android.chrome", "Chrome", 14),
+        ("com.instagram.android", "Instagram", 12),
+        ("com.spotify.music", "Spotify", 7),
+        ("com.google.android.gm", "Gmail", 6),
+        ("com.google.android.apps.maps", "Maps", 5),
+        ("org.telegram.messenger", "Telegram", 5),
+        ("com.google.android.apps.photos", "Photos", 3),
+        ("com.android.settings", "Settings", 1.5),
+        ("com.android.camera", "Camera", 1.5),
+    ];
+
+    private const string Launcher = "com.android.launcher3";
+
+    private static string PickPhoneApp()
+    {
+        var r = Rand() * PhoneApps.Sum(a => a.Weight);
+        foreach (var a in PhoneApps)
+            if ((r -= a.Weight) <= 0) return a.Package;
+        return PhoneApps[^1].Package;
+    }
+
+    /// <summary>
+    /// An invented phone, through the real upload checks and writes
+    /// (<see cref="Core.Phones.PhoneIngest"/>), as one upload: about forty
+    /// pick-ups a day, each a screen-on span with an unlock inside it and app
+    /// sessions inside that, the launcher between apps. Apps are left about a
+    /// quarter of screen-on unclaimed, as a real phone measured (0.76x), so the
+    /// Overview's last card reads true. Its run log is on the real clock.
+    /// </summary>
+    private static Core.Phones.PhoneIngestResult Phone(Microsoft.Data.Sqlite.SqliteConnection db, DateTime now)
+    {
+        const int Days = 90;
+        var sessions = new List<object>();
+        var screen = new List<object>();
+        long Ms(DateTime local) => new DateTimeOffset(local).ToUnixTimeMilliseconds();
+        var nowMs = Ms(now);
+        for (var n = Days - 1; n >= 0; n--)
+        {
+            var day = now.Date.AddDays(-n);
+            // Off Wi-Fi and out of reach for a few days: nothing recorded.
+            if (n is >= 60 and < 63) continue;
+            var pickups = (int)Between(25, day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? 60 : 45);
+            // In time order and never overlapping: a phone has one screen.
+            var starts = Enumerable.Range(0, pickups).Select(_ => Between(7, 23.7)).Order().ToList();
+            var free = day;
+            foreach (var hour in starts)
+            {
+                var on = day.AddMilliseconds(hour * Hour);
+                if (on < free) on = free;
+                var length = Rand() < 0.15 ? Between(20, 70) : Between(1, 12);
+                var off = on.AddMilliseconds(length * Minute);
+                if (off.Date != day.Date) continue;
+                free = off.AddSeconds(Between(30, 300));
+                var onMs = Ms(on);
+                if (onMs >= nowMs) continue;
+                var offMs = Math.Min(Ms(off), nowMs);
+                var inFlight = Ms(off) > nowMs;
+                screen.Add(new { start = onMs, end = offMs, kind = "screen_on", inFlight });
+                var unlock = onMs + (long)Between(4_000, 40_000);
+                if (unlock >= offMs) continue;
+                screen.Add(new { start = unlock, end = offMs, kind = "unlocked", inFlight });
+
+                var t = unlock + (long)Between(1_000, 4_000);
+                while (t < offMs - 5_000)
+                {
+                    var home = (long)Between(2_000, 12_000);
+                    sessions.Add(new { start = t, end = Math.Min(t + home, offMs), packageName = Launcher });
+                    t += home + (long)Between(500, 2_000);
+                    if (t >= offMs) break;
+                    var use = (long)(Between(0.3, Rand() < 0.2 ? 25 : 6) * Minute);
+                    var end = Math.Min(t + use, offMs - (long)Between(10_000, 90_000));
+                    if (end > t) sessions.Add(new { start = t, end, packageName = PickPhoneApp() });
+                    // Notifications, the quick settings, the app switcher: time no app claims.
+                    t = end + (long)Between(15_000, 140_000);
+                }
+            }
+        }
+
+        var payload = new
+        {
+            device = new
+            {
+                deviceId = "00000000-demo-phone",
+                label = "My Phone",
+                brand = "Demo",
+                model = "Phone",
+                androidRelease = "16",
+                sdkInt = 36,
+                eventsReachUtc = Time.Iso(now.ToUniversalTime().AddDays(-10)),
+            },
+            tzOffsetMinutes = (int)TimeZoneInfo.Local.GetUtcOffset(now).TotalMinutes,
+            coverageEndMs = nowMs,
+            apps = PhoneApps.Select(a => (object)new { packageName = a.Package, label = a.Label })
+                .Append(new { packageName = Launcher, label = "Launcher", isSystem = true }).ToArray(),
+            sessions,
+            screen,
+        };
+        using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(payload));
+        var result = Core.Phones.PhoneIngest.Ingest(db, Core.Phones.PhoneIngest.Validate(json.RootElement));
+
+        // Uploads through the inbox, every hour or two, each landing at the
+        // next quarter-hour save. Inserted in TIME order: Sync Status lists
+        // by id, so walking back from now would list the oldest first.
+        var at = DateTime.UtcNow;
+        var times = new List<DateTime>();
+        for (var i = 0; i < 60; i++) times.Add(at = at.AddMinutes(-Between(50, 130)));
+        foreach (var t in Enumerable.Reverse(times))
+        {
+            var sent = Time.Iso(t);
+            var landed = Time.Iso(t.AddMinutes(Between(1, 15)));
+            var stored = (long)Between(20, 160);
+            Core.Phones.PhoneIngest.LogRun(db, "00000000-demo-phone", "android-inbox", sent, new SyncResult
+            {
+                Status = "success",
+                RowsRead = stored,
+                RowsInserted = stored,
+                BackupStatus = "ok",
+                DurationMs = (long)Between(8, 30),
+            }, landed);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// The phone's logos, borrowed by name from any phone folder under
+    /// <paramref name="from"/> (<c>logos\&lt;phone&gt;</c>): only the demo
+    /// phone's own apps, as for the laptop.
+    /// </summary>
+    private static void BorrowPhoneLogos(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        var names = PhoneApps.Select(a => a.Label).Append("Launcher").ToList();
+        var maps = Directory.Exists(from)
+            ? Directory.EnumerateDirectories(from).Order(StringComparer.OrdinalIgnoreCase).Select(d => Core.Naming.AppIcons.Map(d)).ToList()
+            : [];
+        var copied = 0;
+        foreach (var name in names)
+        {
+            foreach (var map in maps)
+            {
+                if (Core.Naming.AppIcons.Find(map, name) is not { } icon) continue;
+                File.Copy(icon.Path, Path.Combine(to, name + Path.GetExtension(icon.Path)), overwrite: true);
+                copied++;
+                break;
+            }
+        }
+        Console.WriteLine($"  phone logos for {copied} of {names.Count} apps");
+    }
 
     /// <summary>
     /// Copies, from <paramref name="from"/>, the logo of each demo app that has

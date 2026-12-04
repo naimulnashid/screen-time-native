@@ -53,7 +53,7 @@ is one open, and leaving for another app and returning is two.
 ## Screenshots
 
 Every page, top to bottom, on an invented history (`screentime demo-data`) -
-nobody's real usage. App logos are not shipped: `--logos` borrows the ones
+an invented laptop and phone, nobody's real usage. App logos are not shipped: `--logos` borrows the ones
 you have added, for the demo's own apps only, and a fresh install shows each
 app's colour swatch until you add some. Each image follows your GitHub theme.
 
@@ -103,6 +103,26 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/sync-status-light.webp">
   <img src="docs/screenshots/sync-status.webp" alt="The Sync Status page: the sampler running, the last save and what is stored; the run history with one failed run and its error; and the sign-in task">
+</picture>
+
+</details>
+
+<details>
+<summary><b>A phone's Overview</b> - screen time and unlocks, trend, activity, apps by day, shape of the day, apps against screen-on</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-overview-light.webp">
+  <img src="docs/screenshots/phone-overview.webp" alt="A phone's overview in Android green, with the device sidebar listing the laptop and the phone: today, the daily average and the all-history total of screen-on time; unlocks today, per day and in all; the daily trend; the activity heat map; top apps and most opened by day, with the launcher left out of opens; screen-on by hour of day; and a donut of time in an app against unaccounted screen-on time">
+</picture>
+
+</details>
+
+<details>
+<summary><b>A phone's Sync Status</b> - how far back the phone remembers, the last upload, every upload</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-sync-status-light.webp">
+  <img src="docs/screenshots/phone-sync-status.webp" alt="A phone's Sync Status: how many hours back the phone's events reach, when its last upload was sent and landed, and what is stored; and the run history of uploads through the cloud inbox">
 </picture>
 
 </details>
