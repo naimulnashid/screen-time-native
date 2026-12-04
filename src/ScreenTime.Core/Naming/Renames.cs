@@ -36,14 +36,19 @@ public static partial class Renames
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 
-    /// <summary>App key to chosen name. Empty when there are none, or no table yet.</summary>
-    public static Dictionary<string, string> Read(SqliteConnection db)
+    /// <summary>
+    /// App key to chosen name. Empty when there are none, or no table yet.
+    /// <paramref name="phone"/> is a phone's device id, whose renames are keyed
+    /// by package in <c>android_renames</c>; null is this PC.
+    /// </summary>
+    public static Dictionary<string, string> Read(SqliteConnection db, string? phone = null)
     {
         var map = new Dictionary<string, string>();
         try
         {
             using var cmd = db.CreateCommand();
-            cmd.CommandText = "SELECT app_key, name FROM app_renames";
+            cmd.CommandText = phone is null ? "SELECT app_key, name FROM app_renames" : "SELECT app_key, name FROM android_renames WHERE device_id = $d";
+            if (phone is not null) cmd.Parameters.AddWithValue("$d", phone);
             using var r = cmd.ExecuteReader();
             while (r.Read()) map[r.GetString(0)] = r.GetString(1);
         }
@@ -76,7 +81,7 @@ public static partial class Renames
     /// Native.
     /// </remarks>
     public static (RenameError Error, string? Name) Save(SqliteConnection db, string key, string? requested,
-        IReadOnlyDictionary<string, (string Name, string Base)> current, string baseName)
+        IReadOnlyDictionary<string, (string Name, string Base)> current, string baseName, string? phone = null)
     {
         if (!current.ContainsKey(key)) return (RenameError.UnknownApp, null);
         var reset = requested is not null && requested.Trim().Length == 0;
@@ -92,7 +97,17 @@ public static partial class Renames
             return (RenameError.Taken, null);
         }
 
-        if (name == baseName)
+        if (phone is not null)
+        {
+            if (name == baseName)
+                UsageDb.Exec(db, "DELETE FROM android_renames WHERE device_id = $d AND app_key = $k", ("$d", phone), ("$k", key));
+            else
+                UsageDb.Exec(db, """
+                    INSERT INTO android_renames (device_id, app_key, name, updated_at) VALUES ($d, $k, $n, $t)
+                    ON CONFLICT (device_id, app_key) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at
+                    """, ("$d", phone), ("$k", key), ("$n", name), ("$t", UsageDb.NowIso()));
+        }
+        else if (name == baseName)
             UsageDb.Exec(db, "DELETE FROM app_renames WHERE app_key = $k", ("$k", key));
         else
             UsageDb.Exec(db, """

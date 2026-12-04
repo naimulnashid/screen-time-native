@@ -158,8 +158,15 @@ public static class WebImport
     /// by logo identity (lowercase, no spaces), so it is matched through
     /// <see cref="AppIcons.Key"/>. Entries already here win.
     /// </summary>
-    public static int CopyColours(string sourceJson, IEnumerable<string> appNames, string targetJson)
+    /// <param name="phoneSlug">
+    /// A phone's slug: its own device-scoped entries (<c>pixel8pro/camera</c>)
+    /// are taken, and win over the bare ones, because a Camera is a different
+    /// picture, and colour, on every phone. Null for this PC, which takes the
+    /// bare entries only.
+    /// </param>
+    public static int CopyColours(string sourceJson, IEnumerable<string> appNames, string targetJson, string? phoneSlug = null)
     {
+        var scope = phoneSlug is null ? null : new string(phoneSlug.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant() + "/";
         if (!File.Exists(sourceJson)) return 0;
         var node = JsonNode.Parse(File.ReadAllText(sourceJson).TrimStart('﻿')) as JsonObject;
         var entries = (node?["colours"] as JsonObject) ?? node;
@@ -173,9 +180,10 @@ public static class WebImport
                 JsonObject o => o["hex"]?.GetValue<string>(),
                 _ => null,
             };
+            if (ColorOverrides.Clean(hex) is not { } clean) continue;
+            if (!key.Contains('/')) byKey.TryAdd(key, clean);
             // Device-scoped entries ("nothinga001/camera") are the phones'.
-            if (key.Contains('/') || ColorOverrides.Clean(hex) is not { } clean) continue;
-            byKey[key] = clean;
+            else if (scope is not null && key.StartsWith(scope, StringComparison.Ordinal)) byKey[key[scope.Length..]] = clean;
         }
 
         var existing = AppColors.ReadLocal(targetJson);

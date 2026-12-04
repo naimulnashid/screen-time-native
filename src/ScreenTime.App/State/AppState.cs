@@ -41,7 +41,55 @@ public sealed class AppState : IDisposable
 
     public DeviceSettings Device { get; private set; } = new();
 
+    /// <summary>This PC's queries, whichever device is shown: the tray's figures and the PC's Sync Status read these.</summary>
     public UsageQueries? Queries { get; private set; }
+
+    /// <summary>Every phone that has reported, the busiest first, as of the last reload.</summary>
+    public IReadOnlyList<PhoneDevice> Phones { get; private set; } = [];
+
+    /// <summary>The phone being shown; null for this PC.</summary>
+    public PhoneDevice? Phone { get; private set; }
+
+    /// <summary>The shown phone's own queries.</summary>
+    public PhoneQueries? PhoneQueries { get; private set; }
+
+    /// <summary>What the shared pages read: the shown phone's queries, or this PC's.</summary>
+    public IDeviceQueries? Current => (IDeviceQueries?)PhoneQueries ?? Queries;
+
+    /// <summary>The name on the page head, the window title and the sidebar's active row.</summary>
+    public string DeviceLabel => Phone?.Label ?? Device.Label;
+
+    /// <summary>Hours since the shown phone's last upload landed, as of the last reload.</summary>
+    public double? PhoneHoursSinceSuccess { get; private set; }
+
+    /// <summary>
+    /// Show a phone, or this PC with null. Its colours, logos and names are
+    /// read afresh: each device has its own, and a name like Camera or
+    /// Settings is a different picture on every one.
+    /// </summary>
+    public async Task SelectAsync(string? phoneId)
+    {
+        if (phoneId == Phone?.Id) return;
+        Phone = phoneId is null ? null : Phones.FirstOrDefault(p => p.Id == phoneId);
+        SetDeviceQueries();
+        _signature = null;
+        await ReloadAsync();
+    }
+
+    private void SetDeviceQueries()
+    {
+        if (Phone is { } phone && DataDir is { } dir)
+        {
+            PhoneQueries = new PhoneQueries(AppPaths.DatabasePath(dir), phone.Id, AppPaths.PhoneColoursPath(dir, phone.Slug));
+            Logos.SetFolder(AppPaths.PhoneLogosDir(dir, phone.Slug));
+        }
+        else
+        {
+            Phone = null;
+            PhoneQueries = null;
+            if (DataDir is { } d) Logos.SetFolder(AppPaths.LogosDir(d));
+        }
+    }
 
     /// <summary>
     /// By App's list as a table or a grid, remembered with the app's other
@@ -101,7 +149,9 @@ public sealed class AppState : IDisposable
         }
         Device = DeviceSettings.Load(DataDir);
         Queries = new UsageQueries(AppPaths.DatabasePath(DataDir), AppPaths.ColoursPath(DataDir));
-        Logos.SetFolder(AppPaths.LogosDir(DataDir));
+        Phones = PhoneQueries.Devices(AppPaths.DatabasePath(DataDir));
+        if (Phone is { } shown) Phone = Phones.FirstOrDefault(p => p.Id == shown.Id);
+        SetDeviceQueries();
 
         var live = Path.GetDirectoryName(AppPaths.DatabasePath(DataDir))!;
         try
@@ -159,8 +209,9 @@ public sealed class AppState : IDisposable
         try
         {
             Sampler = SamplerStatus.Read(AppPaths.SamplerDir);
-            var queries = Queries;
-            if (queries is null || !queries.DatabaseExists)
+            var pc = Queries;
+            var queries = Current;
+            if (pc is null || queries is null || !queries.DatabaseExists)
             {
                 Version++;
                 Changed?.Invoke();
@@ -175,10 +226,15 @@ public sealed class AppState : IDisposable
                     Colors: queries.ColorMap(),
                     Overrides: queries.ColorOverrideMap(),
                     Icons: AppIcons.Map(logos, names.Values.Select(v => (v.Name, v.Base))),
-                    Sync: queries.Sync(10),
-                    Latest: queries.Latest());
+                    Sync: pc.Sync(10),
+                    Latest: pc.Latest(),
+                    Phones: PhoneQueries.Devices(pc.DatabasePath),
+                    PhoneHours: (queries as PhoneQueries)?.HoursSinceSuccess());
             });
             Sync = result.Sync;
+            PhoneHoursSinceSuccess = result.PhoneHours;
+            // A phone's first upload adds it to the sidebar without a restart.
+            Phones = result.Phones;
             if (!(onlyIfChanged && result.Signature == _signature))
             {
                 _signature = result.Signature;
@@ -217,6 +273,10 @@ public sealed class AppState : IDisposable
                  {
                      "SELECT COUNT(*) || ':' || COALESCE(MAX(hidden_at), '') FROM app_hidden",
                      "SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') FROM app_merges",
+                     // A phone upload, or a phone's own rename, colour, hide or
+                     // merge, changes these and nothing above.
+                     "SELECT COUNT(*) || ':' || COALESCE(MAX(id), 0) FROM android_sync_log",
+                     "SELECT (SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') FROM android_renames) || '|' || (SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') FROM android_colours) || '|' || (SELECT COUNT(*) || ':' || COALESCE(MAX(hidden_at), '') FROM android_hidden) || '|' || (SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') FROM android_merges)",
                  })
         {
             try
@@ -239,7 +299,7 @@ public sealed class AppState : IDisposable
     /// </summary>
     public async Task<IngestResult> IngestNowAsync()
     {
-        var result = await Task.Run(() => Ingest.Run(new IngestOptions { ForceBackup = true }));
+        var result = await Task.Run(() => Ingest.Run(new IngestOptions { ForceBackup = true, DrainInbox = true }));
         await ReloadAsync();
         return result;
     }

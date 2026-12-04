@@ -25,8 +25,11 @@ namespace ScreenTime.Core.Query;
 /// <para>Names are resolved in code (<see cref="AppNames"/>), so grouping by
 /// app happens here rather than in SQL.</para>
 /// </remarks>
-public sealed class UsageQueries(string databasePath, string? coloursPath = null)
+public sealed class UsageQueries(string databasePath, string? coloursPath = null) : IDeviceQueries
 {
+    /// <summary>This PC: its prefs are the tables without a device column.</summary>
+    public string? Phone => null;
+
     public string DatabasePath { get; } = databasePath;
 
     public bool DatabaseExists => File.Exists(DatabasePath);

@@ -41,13 +41,17 @@ public static partial class ColorOverrides
     }
 
     /// <summary>App key to #rrggbb. Empty when there are none, or no table yet.</summary>
-    public static Dictionary<string, string> Read(SqliteConnection db)
+    public static Dictionary<string, string> Read(SqliteConnection db) => Read(db, null);
+
+    /// <summary>The same for a phone (<c>android_colours</c>, by package); null is this PC.</summary>
+    public static Dictionary<string, string> Read(SqliteConnection db, string? phone)
     {
         var map = new Dictionary<string, string>();
         try
         {
             using var cmd = db.CreateCommand();
-            cmd.CommandText = "SELECT app_key, colour FROM app_colours";
+            cmd.CommandText = phone is null ? "SELECT app_key, colour FROM app_colours" : "SELECT app_key, colour FROM android_colours WHERE device_id = $d";
+            if (phone is not null) cmd.Parameters.AddWithValue("$d", phone);
             using var r = cmd.ExecuteReader();
             // Re-validated on the way out: a hand-edited row must not reach a brush.
             while (r.Read())
@@ -64,14 +68,24 @@ public static partial class ColorOverrides
     /// Validate and store, or clear, one colour. An empty string clears it and
     /// the app goes back to its brand or palette colour.
     /// </summary>
-    public static (ColorError Error, string? Color) Save(SqliteConnection db, string key, string? requested, IReadOnlySet<string> known)
+    public static (ColorError Error, string? Color) Save(SqliteConnection db, string key, string? requested, IReadOnlySet<string> known, string? phone = null)
     {
         if (!known.Contains(key)) return (ColorError.UnknownApp, null);
         var reset = requested is not null && requested.Trim().Length == 0;
         var color = reset ? null : Clean(requested);
         if (!reset && color is null) return (ColorError.BadColor, null);
 
-        if (color is null)
+        if (phone is not null)
+        {
+            if (color is null)
+                UsageDb.Exec(db, "DELETE FROM android_colours WHERE device_id = $d AND app_key = $k", ("$d", phone), ("$k", key));
+            else
+                UsageDb.Exec(db, """
+                    INSERT INTO android_colours (device_id, app_key, colour, updated_at) VALUES ($d, $k, $c, $t)
+                    ON CONFLICT (device_id, app_key) DO UPDATE SET colour = excluded.colour, updated_at = excluded.updated_at
+                    """, ("$d", phone), ("$k", key), ("$c", color), ("$t", UsageDb.NowIso()));
+        }
+        else if (color is null)
             UsageDb.Exec(db, "DELETE FROM app_colours WHERE app_key = $k", ("$k", key));
         else
             UsageDb.Exec(db, """

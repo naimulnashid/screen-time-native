@@ -12,8 +12,9 @@ history survives.
 
 Built with WinUI 3 on .NET 10. A native port of the laptop side of the
 [Screen Time Dashboard](https://github.com/naimulnashid/screen-time-tracker)
-web app, sharing its design and its rules but no code. Local only: no network
-calls, no server, no account. **It never records window titles** - which app,
+web app, sharing its design and its rules but no code. Local only: no server,
+no account, and no network calls unless you connect Android phones through
+their encrypted cloud inbox. **It never records window titles** - which app,
 and for how long, nothing more.
 
 > **Status:** in active development, built for my own setup. Updates can change the database format, so back up the data folder before updating. It needs a data folder off the Windows drive (by default `D:\PersistentData\screen-time-native`).
@@ -34,6 +35,14 @@ and for how long, nothing more.
   into it.
 - **Sync Status**: whether the sampler is recording right now, the run
   history, and the scheduled task as Windows reports it.
+- **Android phones**, optional: phones running the web project's
+  [Android reporter](https://github.com/naimulnashid/screen-time-tracker/tree/main/android)
+  upload through an end-to-end encrypted cloud inbox, which this app empties
+  every 15 minutes. A sidebar then lists this PC and each phone, and a phone
+  gets the same pages: screen-on time and unlocks, its apps, how much of
+  screen-on any app accounts for, and a Sync Status that says how far back
+  the phone's own history reaches. A phone's headline is screen-on time, not
+  the sum of its apps, which cover only about three quarters of it.
 
 Every page covers all history. The day-by-day charts each carry their own
 range menu (7d / 30d / 90d / All), opening on 30 days.
@@ -133,6 +142,19 @@ is never deleted.
 
 **After a Windows reset**, reinstall with `-DataDir` pointing at the same
 folder. Everything recorded before the reset is still there.
+
+**Phones** (optional) need the inbox's address and this PC's key, set once
+from the CLI:
+
+```powershell
+screentime inbox --url https://<project>.supabase.co/functions/v1/inbox/screen-time --key D:\keys\inbox-key.pem
+```
+
+The tokens go in `inbox-tokens.json` beside the key, `{"drainToken": "...",
+"ingestToken": "..."}`; keep the key and tokens out of the synced data
+folder. `screentime import-android --db <web dashboard database>` copies the
+web dashboard's phone history in once. A phone's logos go in
+`logos\<phone>\`, for example `logos\pixel-8\`.
 
 ## How recording works
 

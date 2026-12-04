@@ -30,7 +30,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 
     public void Load()
     {
-        var q = ctx.State.Queries!;
+        var q = ctx.State.Current!;
         _data = q.Overview(Scope.All);
         _heat = q.HeatmapDays();
         _rows = _data.LatestDate is null ? q.RowCount() : 1;
@@ -38,7 +38,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 
     public void Placeholder()
     {
-        _data = Views.Placeholder.Overview();
+        _data = ctx.State.Phone is { } phone ? Views.Placeholder.PhoneOverview(phone.ScreenEvents) : Views.Placeholder.Overview();
         _heat = Views.Placeholder.Heat();
         _rows = 1;
     }
@@ -48,6 +48,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var data = _data!;
         var state = ctx.State;
         var page = new StackPanel();
+
+        if (data.Phone is { } phone) return BuildPhone(data, phone);
 
         // All history: no newest day means nothing but gaps was ever recorded.
         if (data.LatestDate is null) return Shell.NoData(ctx);
@@ -100,10 +102,155 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     }
 
     /// <summary>
+    /// A phone's overview, the web dashboard's: screen time over unlocks,
+    /// each as the latest day, the daily average and all history; the trend,
+    /// the heat map, the two stacks, the shape of the day; and last, how much
+    /// of screen-on any app accounts for. Below Android 9 every word says
+    /// "in apps", the unlock row goes, and the last card says why.
+    /// </summary>
+    private UIElement BuildPhone(OverviewData data, PhoneFacts phone)
+    {
+        var state = ctx.State;
+        var device = state.Phone;
+        var page = new StackPanel();
+        if (data.LatestDate is null)
+            return Parts.Empty("Nothing synced yet", $"{state.DeviceLabel} has registered but has not sent any screen time. Open Screen Time Reporter on the phone and press Sync now.");
+
+        var screen = phone.ScreenEvents;
+        var sub = $"Latest data {Format.DayLong(data.LatestDate)}";
+        if (state.PhoneHoursSinceSuccess is { } h) sub += $" · collected {Format.Relative(h)}";
+        var days = $"{data.DaysWithData} day{(data.DaysWithData == 1 ? "" : "s")}";
+        var span = data.FirstDate is { } first ? $"{Format.DayShort(first)} – {Format.DayShort(data.LatestDate)} · {days}" : null;
+        page.Children.Add(Parts.PageHead(state.DeviceLabel, sub, aside: span));
+
+        var isToday = data.LatestDate == Core.Data.Time.LocalToday();
+        var measure = screen ? "screen on" : "in apps";
+        var cards = Parts.Grid(300,
+            Parts.StatCard(isToday ? "Today" : "Latest day", data.Latest, isToday ? $"{measure}, so far" : $"{measure} · {Format.DayShort(data.LatestDate)}", accent: true),
+            Parts.StatCard("Daily average", data.DailyAverage, $"over {days} with data", delay: 60),
+            Parts.StatCard("All", data.Total, $"{data.AppCount} app{(data.AppCount == 1 ? "" : "s")}", delay: 120));
+        cards.Margin = new Thickness(0, 0, 0, 18.4);
+        page.Children.Add(cards);
+        // How many times the phone was picked up: one per unlock session, the
+        // count Digital Wellbeing shows. Not recorded below Android 9, so the
+        // row goes rather than reading zero.
+        if (screen)
+        {
+            var unlocks = Parts.Grid(300,
+                Parts.FigureCard(isToday ? "Unlocks today" : "Unlocks, latest day", Parts.CountValue(phone.UnlocksLatest), isToday ? "pick-ups, so far" : "pick-ups", 180),
+                Parts.FigureCard("Unlocks per day", Parts.CountValue(phone.UnlocksPerDay), $"over {days} with data", 240),
+                Parts.FigureCard("All unlocks", Parts.CountValue(phone.UnlocksTotal), "pick-ups in all history", 300));
+            unlocks.Margin = new Thickness(0, 0, 0, 18.4);
+            page.Children.Add(unlocks);
+        }
+
+        var perDay = screen ? "Screen-on per day" : "Time in apps per day";
+        var recorded = data.Daily.Where(d => d.Ms is not null).ToList();
+        var heaviest = Stack.PeakOf(recorded, d => d.Ms ?? 0);
+        var spikes = Trend.SpikeThreshold(data.Daily) is { } over ? recorded.Count(d => d.Ms > over) : 0;
+        page.Children.Add(Ui.Panel("Daily trend",
+            $"{perDay} across {days} with data{(spikes > 0 ? $" · {spikes} day{(spikes == 1 ? "" : "s")} well above trend" : "")}.",
+            heaviest is null ? null : Parts.Callout("Heaviest day", Format.DayShort(heaviest.Date), Format.Duration(heaviest.Ms ?? 0)),
+            data.Daily.Count > 1 ? new TrendChart(data.Daily) : Parts.Note("One day of data so far.")));
+
+        page.Children.Add(Ui.Panel("Activity",
+            $"{perDay}. Outlined days were never recorded - before the phone first synced, or evicted before it did - which is not the same as a quiet day.",
+            null, ActivityBody()));
+
+        page.Children.Add(StackCard(data.TimeByApp, _timeRange, d => _timeRange = d, Measure.Time, "Top apps by day",
+            screen
+                ? "Time in apps per day, top 8 stacked; everything else grouped as Other. Apps never cover all of screen-on time: see the last card."
+                : "Time in apps per day, top 8 stacked; everything else grouped as Other."));
+        page.Children.Add(StackCard(data.OpensByApp, _opensRange, d => _opensRange = d, Measure.Count, "Most opened by day", "Opens per day, top 8 apps stacked; everything else grouped as Other.",
+            phone.HomeNames.Count == 0 ? null
+                : $"{string.Join(", ", phone.HomeNames)} {(phone.HomeNames.Count == 1 ? "is" : "are")} left out: the home screen is what you pass through between apps, not something you open. It keeps its band in Top apps by day above."));
+
+        page.Children.Add(HourPanel(data.Hourly, Measure.Time, "Shape of the day",
+            screen ? "Screen-on time by hour of day, summed over all history." : "Time in apps by hour of day, summed over all history."));
+
+        if (!screen)
+        {
+            page.Children.Add(Ui.Panel($"No screen events on Android {device?.Release}", "Why this phone's figures are time in apps, and why there are no unlocks.", null,
+                Parts.Note($"Android only started recording when the screen turns on and off, and when the phone is unlocked, in version 9. This phone runs {device?.Release}, so it reports which app was in front and for how long, and nothing more. The figures above are the time any app, the home screen included, was in the foreground, with overlaps counted once. They leave out the lock screen and system screens, so they read lower than screen-on time would: about a quarter lower on a phone that records both. Unlocks are not recorded at all, so they are left out rather than shown as zero.")));
+            return page;
+        }
+        page.Children.Add(Ui.Panel("Attributed vs unaccounted", "Screen-on time, and how much of it any app accounts for.", null, AttributedBody(data.Total, phone)));
+        return page;
+    }
+
+    /// <summary>
+    /// Time in an app against screen-on, as a donut beside its legend, like
+    /// the PC's "Where the time went". The gap is a FINDING, not a defect:
+    /// without saying so, the obvious "fix" is to make the headline sum the
+    /// apps, which would under-report every day.
+    /// </summary>
+    private static StackPanel AttributedBody(long screenOn, PhoneFacts phone)
+    {
+        var inApp = Math.Min(phone.InApps, screenOn);
+        long[] values = [inApp, phone.Unaccounted];
+        Brush[] fills = [Palette.AccentBrush, Palette.UnknownBrush];
+        (string Label, string Hint)[] text =
+        [
+            ("In an app", "An app was in front, by the phone's own app sessions."),
+            ("Unaccounted", "The lock screen, the launcher between apps and system screens: time no app claims."),
+        ];
+        var total = Math.Max(1, values.Sum());
+
+        var split = new Grid { ColumnSpacing = 40 };
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        split.Children.Add(new DonutChart(values.Select((v, i) => new DonutSlice(text[i].Label, v, fills[i])).ToList(), screenOn, "screen on")
+        { VerticalAlignment = VerticalAlignment.Center });
+
+        var legend = new Grid { ColumnSpacing = 19, VerticalAlignment = VerticalAlignment.Center };
+        legend.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        legend.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        legend.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+        for (var i = 0; i < values.Length; i++)
+        {
+            legend.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var name = new Grid { ColumnSpacing = 11, Margin = new Thickness(0, 8, 0, 8) };
+            name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            name.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            name.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = fills[i], BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) });
+            var words = new StackPanel();
+            words.Children.Add(Ui.Text(text[i].Label, 15.5, 500));
+            words.Children.Add(Ui.Text(text[i].Hint, 13, 400, Palette.TextFaintBrush, wrap: true));
+            Grid.SetColumn(words, 1);
+            name.Children.Add(words);
+            Grid.SetRow(name, i);
+            legend.Children.Add(name);
+
+            var time = Ui.Text(Format.Duration(values[i]), 15.5, 600, numeric: true);
+            time.VerticalAlignment = VerticalAlignment.Center;
+            time.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetRow(time, i);
+            Grid.SetColumn(time, 1);
+            legend.Children.Add(time);
+            var pct = Ui.Text(Format.Percent((double)values[i] / total * 100), 15.5, 400, Palette.TextMutedBrush, numeric: true);
+            pct.VerticalAlignment = VerticalAlignment.Center;
+            pct.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetRow(pct, i);
+            Grid.SetColumn(pct, 2);
+            legend.Children.Add(pct);
+        }
+        Grid.SetColumn(legend, 1);
+        split.Children.Add(legend);
+
+        var body = new StackPanel();
+        body.Children.Add(split);
+        var ratio = screenOn > 0 ? (double)inApp / screenOn : 0;
+        var note = Parts.Note($"Per-app time never adds up to screen-on time, and that is expected: the lock screen, the launcher between apps and system screens all hold time no app claims. Measured here at {ratio:0.00}x. The headline above therefore comes from screen-on events, never from summing the apps.");
+        note.Margin = new Thickness(0, 16, 0, 0);
+        body.Children.Add(note);
+        return body;
+    }
+
+    /// <summary>
     /// A stacked chart with its own range menu. The range's leading app sits
     /// in the subtitle, because the menu takes the head's right slot.
     /// </summary>
-    private Border StackCard(IReadOnlyDictionary<int, StackData> ranges, int days, Action<int> setDays, Measure measure, string title, string sub)
+    private Border StackCard(IReadOnlyDictionary<int, StackData> ranges, int days, Action<int> setDays, Measure measure, string title, string sub, string? note = null)
     {
         var stack = ranges.GetValueOrDefault(days) ?? StackData.Empty;
         var top = stack.Series.Select((s, i) => (s, i)).FirstOrDefault(x => x.s.Id is not null);
@@ -121,6 +268,12 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var body = new Microsoft.UI.Xaml.Controls.StackPanel();
         body.Children.Add(new StackedAreaChart(stack, measure, ctx.State.Colors));
         body.Children.Add(AppIconView.Legend(stack.Names, ctx.State.Colors, ctx.State.Icons));
+        if (note is not null)
+        {
+            var text = Parts.Note(note);
+            text.Margin = new Thickness(0, 14, 0, 0);
+            body.Children.Add(text);
+        }
         return Ui.Panel(title, sub, menu, body);
     }
 

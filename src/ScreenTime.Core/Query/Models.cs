@@ -65,7 +65,42 @@ public sealed record OverviewData(
     IReadOnlyList<DailyPoint> Daily,
     IReadOnlyList<HourPoint> Hourly,
     IReadOnlyDictionary<int, StackData> TimeByApp,
-    IReadOnlyDictionary<int, StackData> OpensByApp);
+    IReadOnlyDictionary<int, StackData> OpensByApp)
+{
+    /// <summary>A phone's own figures (unlocks, apps against screen-on); null for this PC.</summary>
+    public PhoneFacts? Phone { get; init; }
+}
+
+/// <summary>
+/// A phone that has reported, as <c>android_devices</c> holds it, with its
+/// stored headline for ranking the sidebar.
+/// </summary>
+public sealed record PhoneDevice(string Id, string Slug, string Label, string Model, string Brand, string Release, int Sdk,
+    string? EventsReachUtc, string LastSeenUtc, long Ms)
+{
+    /// <summary>
+    /// Android 9 (API 28) added the screen and unlock events. Below it the
+    /// headline is time in apps; 0 means the phone never said, and is read as new.
+    /// </summary>
+    public bool ScreenEvents => Sdk == 0 || Sdk >= 28;
+}
+
+/// <param name="ScreenEvents">False below Android 9: the headline is then time in apps, and there are no unlocks.</param>
+/// <param name="InApps">The plain sum over app sessions; at most screen-on, and never the headline.</param>
+/// <param name="Unaccounted">Screen-on time no app claims: the lock screen, the launcher between apps, system screens.</param>
+/// <param name="HomeNames">Home screens left out of the opens stack and the Most opened ranking, by name.</param>
+public sealed record PhoneFacts(bool ScreenEvents, long Unlocked, int UnlocksLatest, int UnlocksPerDay, int UnlocksTotal,
+    long InApps, long Unaccounted, IReadOnlyList<string> HomeNames);
+
+/// <param name="Source">android-inbox (through the cloud inbox) or android-events (posted straight to the web dashboard).</param>
+public sealed record PhoneRun(long Id, string Source, string StartedAt, string? FinishedAt, string Status, long Stored, long Rejected,
+    long? DurationMs, string? BackupStatus, string? Error);
+
+/// <param name="ReachHours">How far back the phone's own events reached at its last sync, measured from when it looked.</param>
+/// <param name="ProvisionalShare">Stored screen-on still in flight at the last sync, 0-100.</param>
+public sealed record PhoneSyncData(IReadOnlyList<PhoneRun> Runs, long TotalRuns, PhoneRun? LastSuccess, double? HoursSinceSuccess,
+    double? ReachHours, double ProvisionalShare, long ScreenOn, long Unlocked, long InApps, int DaysWithData, int AppCount,
+    string? FirstDate, string? LatestDate);
 
 public sealed class AppRow
 {
@@ -85,6 +120,8 @@ public sealed class AppRow
     public bool Listed { get; set; }
     /// <summary>Hidden from the By App page by the user; still counted everywhere.</summary>
     public bool Hidden { get; set; }
+    /// <summary>A phone's home screen: passed through rather than opened, so it is left out of Most opened.</summary>
+    public bool Home { get; init; }
 }
 
 public sealed record ByAppData(IReadOnlyList<AppRow> Apps, int DaysWithData);

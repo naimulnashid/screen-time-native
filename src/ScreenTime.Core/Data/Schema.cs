@@ -18,7 +18,7 @@ namespace ScreenTime.Core.Data;
 /// </remarks>
 public static class Schema
 {
-    public const int Version = 2;
+    public const int Version = 3;
 
     public const string Sql = """
         PRAGMA journal_mode = WAL;
@@ -109,6 +109,128 @@ public static class Schema
           app_key    TEXT PRIMARY KEY,
           into_key   TEXT NOT NULL,
           updated_at TEXT NOT NULL
+        );
+        -- ===================== PHONES (version 3) =====================
+        -- The web dashboard's four phone tables, column for column, so its
+        -- phone history imports row for row. Never summed with
+        -- windows_segments: a phone's headline is screen-on time
+        -- (android_screen), NOT a sum over its app rows, which cover only
+        -- about three quarters of it. See Query/PhoneQueries.cs.
+        CREATE TABLE IF NOT EXISTS android_devices (
+          device_id        TEXT PRIMARY KEY,
+          slug             TEXT NOT NULL UNIQUE,
+          label            TEXT NOT NULL,
+          model            TEXT NOT NULL DEFAULT '',
+          brand            TEXT NOT NULL DEFAULT '',
+          android_release  TEXT NOT NULL DEFAULT '',
+          sdk_int          INTEGER NOT NULL DEFAULT 0,
+          -- The oldest event queryEvents returned, measured by the phone.
+          events_reach_utc TEXT,
+          first_seen_utc   TEXT NOT NULL,
+          last_seen_utc    TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS android_apps (
+          device_id     TEXT    NOT NULL,
+          package_name  TEXT    NOT NULL,
+          label         TEXT    NOT NULL,
+          is_system     INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (device_id, package_name)
+        );
+
+        -- An app session, split at the PHONE's local hour edges. The session
+        -- in front when the phone synced comes back longer next time, so the
+        -- ingest upserts with MAX(), the opposite of windows_segments.
+        CREATE TABLE IF NOT EXISTS android_segments (
+          id                INTEGER PRIMARY KEY AUTOINCREMENT,
+          device_id         TEXT    NOT NULL,
+          session_start_utc TEXT    NOT NULL,
+          start_utc         TEXT    NOT NULL,
+          end_utc           TEXT    NOT NULL,
+          duration_ms       INTEGER NOT NULL,
+          local_date        TEXT    NOT NULL,
+          local_hour        INTEGER NOT NULL,
+          package_name      TEXT    NOT NULL,
+          user_profile      INTEGER NOT NULL DEFAULT 0,
+          UNIQUE (device_id, session_start_utc, start_utc, package_name, user_profile)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_android_seg_date ON android_segments(device_id, local_date);
+        CREATE INDEX IF NOT EXISTS idx_android_seg_pkg  ON android_segments(device_id, package_name, local_date);
+
+        -- Screen-on and unlocked spans. Unlocked is a SUBSET of screen-on:
+        -- always filter kind. in_flight marks a span still open when the phone
+        -- read it, clipped to that moment; a later sync replaces it.
+        CREATE TABLE IF NOT EXISTS android_screen (
+          id                INTEGER PRIMARY KEY AUTOINCREMENT,
+          device_id         TEXT    NOT NULL,
+          session_start_utc TEXT    NOT NULL,
+          start_utc         TEXT    NOT NULL,
+          end_utc           TEXT    NOT NULL,
+          duration_ms       INTEGER NOT NULL,
+          local_date        TEXT    NOT NULL,
+          local_hour        INTEGER NOT NULL,
+          kind              TEXT    NOT NULL,   -- screen_on | unlocked
+          in_flight         INTEGER NOT NULL DEFAULT 0,
+          UNIQUE (device_id, session_start_utc, start_utc, kind)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_android_screen_date ON android_screen(device_id, local_date, kind);
+
+        -- One row per phone upload: the web dashboard's sync_log rows for its
+        -- phones (source android-events, a direct post, or android-inbox).
+        -- Apart from sync_log, which is this PC's ingest and its health check.
+        -- started_at is when the PHONE sent it; finished_at when it landed.
+        CREATE TABLE IF NOT EXISTS android_sync_log (
+          id                INTEGER PRIMARY KEY AUTOINCREMENT,
+          device_id         TEXT    NOT NULL,
+          source            TEXT    NOT NULL,
+          started_at        TEXT    NOT NULL,
+          finished_at       TEXT,
+          status            TEXT    NOT NULL,   -- success | failed
+          rows_read         INTEGER NOT NULL DEFAULT 0,
+          rows_inserted     INTEGER NOT NULL DEFAULT 0,
+          rows_skipped      INTEGER NOT NULL DEFAULT 0,
+          source_oldest_utc TEXT,
+          source_newest_utc TEXT,
+          backup_status     TEXT,
+          duration_ms       INTEGER,
+          error             TEXT
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_android_sync ON android_sync_log(device_id, id DESC);
+
+        -- A phone's renames, colours, hides and merges, keyed by its device
+        -- id and the package: the PC's four tables with a device column.
+        CREATE TABLE IF NOT EXISTS android_renames (
+          device_id  TEXT NOT NULL,
+          app_key    TEXT NOT NULL,
+          name       TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (device_id, app_key)
+        );
+
+        CREATE TABLE IF NOT EXISTS android_colours (
+          device_id  TEXT NOT NULL,
+          app_key    TEXT NOT NULL,
+          colour     TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (device_id, app_key)
+        );
+
+        CREATE TABLE IF NOT EXISTS android_hidden (
+          device_id  TEXT NOT NULL,
+          app_key    TEXT NOT NULL,
+          hidden_at  TEXT NOT NULL,
+          PRIMARY KEY (device_id, app_key)
+        );
+
+        CREATE TABLE IF NOT EXISTS android_merges (
+          device_id  TEXT NOT NULL,
+          app_key    TEXT NOT NULL,
+          into_key   TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (device_id, app_key)
         );
         """;
 }

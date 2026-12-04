@@ -219,7 +219,15 @@ public sealed class Sampler
     {
         try
         {
-            var result = Ingest.Run(new IngestOptions { SamplerDir = outDir, ReadLock = _write });
+            var result = Ingest.Run(new IngestOptions
+            {
+                SamplerDir = outDir,
+                ReadLock = _write,
+                // The real sampler only: a test run into its own folder must not take the phones' uploads.
+                DrainInbox = string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(outDir)),
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppPaths.SamplerDir)), StringComparison.OrdinalIgnoreCase),
+            });
+            if (result.Phones is not null) Log("phones: " + result.Phones);
             if (result.Note is not null) Log("ingest: " + result.Note);
             else if (result.Status != "success") Log("ingest failed: " + result.Error);
         }

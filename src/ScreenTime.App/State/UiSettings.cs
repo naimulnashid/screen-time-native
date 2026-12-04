@@ -16,6 +16,9 @@ public sealed class UiSettings
     /// </summary>
     public string AppsView { get; set; } = "table";
 
+    /// <summary>The device sidebar folded to its icon rail. Shown only once a phone has reported.</summary>
+    public bool SidebarCollapsed { get; set; }
+
     /// <summary>Re-read the database when the sampler saves to it.</summary>
     public bool AutoRefresh { get; set; } = true;
 

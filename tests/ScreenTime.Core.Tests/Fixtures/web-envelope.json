@@ -1,0 +1,9 @@
+{
+  "note": "Made by the web dashboard's sealEnvelope with a throwaway key and token. Synthetic data. The key is PKCS#8 DER in base64, a test key and nothing else.",
+  "keyPkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgs6odCg+FhjvUpi3CNcKvPpBHws7uk3fe/7FiIjC54zWhRANCAAQi5061XFwFXON64rPlSxedfbPJG2UZJ+FJo+NrfOB7BQI2iVAfAThOf+yRvS+ks+g4PB97G5BqXeAd7DLR2RnL",
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIudOtVxcBVzjeuKz5UsXnX2zyRtlGSfhSaPja3zgewUCNolQHwE4Tn/skb0vpLPoODwfexuQal3gHewy0dkZyw==",
+  "fingerprint": "FCE6 1E3A 3F73 E7ED",
+  "token": "fixture-ingest-token-not-a-real-one",
+  "bearer": "9969ccab8b7969d2a8e57c76723abadcb599fcfbc85633bd29c4bdd13629684c",
+  "envelope": "U1RJMQQkkT4/w1s/0zFoGHyXPOUef8Tb8OGIEWqqW2VgVQ+Ug8RlWPyVpp0myG07Toxa4BIuRmBa8IANzps7gu4qyJovzH/0cfHRC5pNl93sb4UbdT76qtbjqBwcr/6xbrmnel6/Gulye98nh+UG38GmT+6HFv3ocsx7SCl62kVFQq5KkkQRqZIWdS9v2+vHUjp2+R6A73gIi/+0PJ05Zt5P4iKVDFmxEaw9X84AdrItgqDZ5ZgDJ4Hk/KdqusjTjCbnhUM1yuW68Jqvuijahrb2Q+dUWJuVhuedGz5D3DEsfGv6x+b5jAw8iAaX0vizx8e9A9jx7KWBY1Sz9JvtieeJzS803Cg2iE/lt9cDoYdlheYrq23t38AjHyv9nSN2k1yPOR4t26w6+mD3QURhrihTGC6HfUr7FxEOxm2ms4smHbY4zZxDp5B/7yaigMqpSYD2CyHhVV075Siid3Fw8LAD4bTIgUOEJk3lx43rQwbL0PNQinpGIvYKBj4oB9TlCvmeVpbIQZaTeiy8Ux6tppa9C1RIOLes3Y0="
+}

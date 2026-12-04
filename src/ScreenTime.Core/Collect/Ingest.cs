@@ -24,13 +24,25 @@ public sealed class IngestOptions
 
     /// <summary>The sampler's write lock, when the sampler itself ingests: no torn last line.</summary>
     public object? ReadLock { get; init; }
+
+    /// <summary>
+    /// Also empty the phones' cloud inbox, when <c>settings.json</c> names one.
+    /// Off unless asked for, so a test or a sampler run into its own folder
+    /// can never take the real phones' uploads.
+    /// </summary>
+    public bool DrainInbox { get; init; }
 }
 
 public sealed record IngestResult(string Status, string? Note, int Files, long Read, long Inserted, long Skipped, long Malformed, int Removed,
     string? BackupStatus, long DurationMs, string? Error)
 {
+    /// <summary>What the phones' inbox drain did, when it ran and had anything to say.</summary>
+    public string? Phones { get; init; }
+
     /// <summary>"Added 120 segments" / "Up to date". One sentence for a button or a toast.</summary>
-    public string Describe()
+    public string Describe() => Phones is null ? DescribePc() : $"{DescribePc()} {Phones}";
+
+    private string DescribePc()
     {
         if (Status != "success") return "Sync failed: " + (Error ?? "unknown error");
         if (Note is not null) return Note;
@@ -74,11 +86,35 @@ public static partial class Ingest
         if (!owned) return new IngestResult("success", "Another ingest is running.", 0, 0, 0, 0, 0, 0, null, 0, null);
         try
         {
-            return RunLocked(o, dataDir);
+            // The phones first, apart from the PC's run: their failure is a
+            // note, never a failed ingest, and the PC's spans still land.
+            var phones = o.DrainInbox ? DrainPhones(dataDir, o.AllowSystemDrive) : null;
+            return RunLocked(o, dataDir) with { Phones = phones };
         }
         finally
         {
             mutex.ReleaseMutex();
+        }
+    }
+
+    /// <summary>
+    /// Empty the phones' cloud inbox into the database. Each landed page is
+    /// backed up before the inbox lets go of it (see <see cref="Phones.Inbox"/>).
+    /// </summary>
+    private static string? DrainPhones(string dataDir, bool allowSystemDrive)
+    {
+        if (DeviceSettings.Load(dataDir).Inbox is not { IsSet: true } inbox) return null;
+        try
+        {
+            using var db = UsageDb.Open(AppPaths.DatabasePath(dataDir), allowSystemDrive);
+            var r = Phones.Inbox.DrainAsync(db, inbox, AppPaths.BackupPath(dataDir)).GetAwaiter().GetResult();
+            return r.Describe();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException
+                                      or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException
+                                      or Microsoft.Data.Sqlite.SqliteException)
+        {
+            return "Phone inbox: " + ex.Message;
         }
     }
 

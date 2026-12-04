@@ -32,7 +32,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
 
     public void Load()
     {
-        var q = ctx.State.Queries!;
+        var q = ctx.State.Current!;
         _mergedInto = q.MergedInto(key);
         if (_mergedInto is not null) return;
         _app = q.AppDetailFor(key, Scope.All);
@@ -77,7 +77,11 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         var mark = AppIconView.Create(app.Name, state.Colors, state.Icons, 30);
         // Rename, recolour and logo; no hide or merge, which belong to By App.
         var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, alwaysVisible: true, size: 17);
-        var head = Parts.PageHead(app.Name, $"{Format.Percent(app.Share)} of all active time{(app.System ? " · Windows component" : "")}", before: back, titleExtra: mark, titleAfter: menu);
+        var phone = state.Phone is not null;
+        var head = Parts.PageHead(app.Name, phone
+                ? $"{Format.Percent(app.Share)} of all time in apps{(app.System ? " · system app" : "")}"
+                : $"{Format.Percent(app.Share)} of all active time{(app.System ? " · Windows component" : "")}",
+            before: back, titleExtra: mark, titleAfter: menu);
         AppActions.AcceptLogoDrop(ctx, head, app.Name);
         page.Children.Add(head);
 
@@ -123,7 +127,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
 
         // So a merge is never silent: a versioned WindowsApps folder folds
         // into one app, and the day a merge is wrong, this is where it shows.
-        var ids = new DataTable([new("Recorded identity"), new("Time")]) { RowPadding = 10 };
+        var ids = new DataTable([new(phone ? "Package" : "Recorded identity"), new("Time")]) { RowPadding = 10 };
         foreach (var id in app.Identities)
         {
             // Trimmed when the panel is narrower than the path; the tip has it whole.
@@ -135,11 +139,13 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         merged.Children.Add(ids.Build());
         if (app.Identities.Count == 1)
         {
-            var one = Parts.Note("One identity, so nothing was merged here.");
+            var one = Parts.Note(phone ? "One package, so nothing was merged here." : "One identity, so nothing was merged here.");
             one.Margin = new Thickness(0, 14, 0, 0);
             merged.Children.Add(one);
         }
-        page.Children.Add(Ui.Panel("Merged from", "Everything that resolved into this entry, so a merge is never silent.", null, merged));
+        page.Children.Add(phone
+            ? Ui.Panel("Packages", "The Android packages counted in this entry, so a merge is never silent.", null, merged)
+            : Ui.Panel("Merged from", "Everything that resolved into this entry, so a merge is never silent.", null, merged));
 
         if (app.Members.Count > 0)
         {

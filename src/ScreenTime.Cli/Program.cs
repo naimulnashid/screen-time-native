@@ -5,6 +5,7 @@ using ScreenTime.Core;
 using ScreenTime.Core.Collect;
 using ScreenTime.Core.Data;
 using ScreenTime.Core.Naming;
+using ScreenTime.Core.Phones;
 using ScreenTime.Core.Query;
 using ScreenTime.Core.Sample;
 using ScreenTime.Core.View;
@@ -32,13 +33,17 @@ public static class Program
                 "status" => Status(),
                 "stats" => Stats(rest),
                 "import-web" => ImportWeb(rest),
+                "import-android" => ImportAndroid(rest),
+                "phones" => Phones(rest),
+                "inbox" => InboxCommand(rest),
                 "names" => Names(rest),
                 "demo-data" => DemoCommand.Run(rest),
                 "where" => Where(),
                 _ => Usage(),
             };
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException
+                                      or HttpRequestException or System.Security.Cryptography.CryptographicException)
         {
             Console.Error.WriteLine("error: " + ex.Message);
             return 1;
@@ -51,14 +56,23 @@ public static class Program
             screentime sample [--out <dir>] [--seconds N] [--no-ingest]
                 Run the sampler in this console (Ctrl+C stops it cleanly). With --out,
                 a separate folder, so it can run beside the installed one.
-            screentime ingest [--keep]
-                Fold the sampler's spans into the database now, as Sync now does.
+            screentime ingest [--keep] [--no-phones]
+                Fold the sampler's spans into the database now, as Sync now does,
+                and empty the phones' cloud inbox when one is set.
             screentime status
                 Is the sampler running, and what is it recording?
             screentime stats [--days N]
                 Totals and the top apps.
             screentime import-web --db <web backup .db> [--config <collector.json>] [--logos <dir>]... [--colours <app-colours.json>]
                 Copy the web dashboard's laptop history, up to where this sampler began.
+            screentime import-android --db <web backup .db> [--logos <web public\apps_logo dir>] [--colours <app-colours.json>]
+                Copy the web dashboard's phone history once, with each phone's logos and brand colours.
+            screentime phones [--days N]
+                Each phone's figures, for comparing with the web dashboard.
+            screentime inbox --url <https://...> --key <inbox-key.pem> [--tokens <json>]
+                Point this PC at the phones' cloud inbox (tokens default to inbox-tokens.json beside the key).
+            screentime inbox --drain [--dry-run] [--retry-failed]
+                Empty the inbox now, as every save does.
             screentime names
                 Every recorded identity resolved, and any two apps sharing a display name.
             screentime demo-data <dir> [--logos <logos dir>]
@@ -128,7 +142,7 @@ public static class Program
 
     private static int IngestCommand(string[] args)
     {
-        var r = Ingest.Run(new IngestOptions { Keep = Flag(args, "keep"), ForceBackup = true });
+        var r = Ingest.Run(new IngestOptions { Keep = Flag(args, "keep"), ForceBackup = true, DrainInbox = !Flag(args, "no-phones") });
         Console.WriteLine(r.Describe());
         Console.WriteLine($"files {r.Files}, spans {r.Read}, new segments {r.Inserted}, already present {r.Skipped}, malformed {r.Malformed}, removed {r.Removed}, backup {r.BackupStatus ?? "-"}, {r.DurationMs} ms");
         return r.Status == "success" ? 0 : 1;
@@ -190,6 +204,90 @@ public static class Program
 
         UsageDb.Checkpoint(db);
         Console.WriteLine($"backup   : {UsageDb.Backup(db, AppPaths.BackupPath(dir))}");
+        return 0;
+    }
+
+    private static int ImportAndroid(string[] args)
+    {
+        var source = Arg(args, "db") ?? throw new ArgumentException("--db <web backup .db> is required");
+        var dir = RequireDataDir();
+        using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.AllowSystemDrive || Flag(args, "allow-system-drive"));
+        var sw = Stopwatch.StartNew();
+        var r = PhoneImport.Run(db, source);
+        Console.WriteLine($"phones   : {r.Devices}, apps {r.Apps}, runs {r.Runs} new, prefs {r.Prefs} ({sw.ElapsedMilliseconds} ms)");
+        Console.WriteLine($"spans    : {r.Segments} app and {r.Screen} screen in the source; {r.SegmentsTouched} and {r.ScreenTouched} written or grown here");
+        var mismatch = false;
+        foreach (var (_, label, srcApps, hereApps, srcScreen, hereScreen) in r.Totals)
+        {
+            var same = srcApps == hereApps && srcScreen == hereScreen;
+            Console.WriteLine($"  {label,-26} apps {srcApps,13:N0} / {hereApps,13:N0} ms   screen {srcScreen,13:N0} / {hereScreen,13:N0} ms   {(same ? "match" : "DIFFERENT")}");
+            mismatch |= !same;
+        }
+        var phones = PhoneQueries.Devices(AppPaths.DatabasePath(dir));
+        if (Arg(args, "logos") is { } logos)
+            foreach (var phone in phones)
+                Console.WriteLine($"logos    : {phone.Slug}: {WebImport.CopyLogos([Path.Combine(logos, phone.Slug)], AppPaths.PhoneLogosDir(dir, phone.Slug))} copied");
+        if (Arg(args, "colours") is { } colours)
+            foreach (var phone in phones)
+            {
+                var names = new PhoneQueries(AppPaths.DatabasePath(dir), phone.Id).AppNamesByKey().Values.SelectMany(v => new[] { v.Name, v.Base }).Distinct();
+                Console.WriteLine($"colours  : {phone.Slug}: {WebImport.CopyColours(colours, names, AppPaths.PhoneColoursPath(dir, phone.Slug), phone.Slug)} brand colours");
+            }
+        UsageDb.Checkpoint(db);
+        Console.WriteLine($"backup   : {UsageDb.Backup(db, AppPaths.BackupPath(dir))}");
+        return mismatch ? 1 : 0;
+    }
+
+    /// <summary>Each phone's figures, all history unless --days: what the web dashboard's pages show, as text.</summary>
+    private static int Phones(string[] args)
+    {
+        var dir = RequireDataDir();
+        var path = AppPaths.DatabasePath(dir);
+        var scope = new Scope(int.TryParse(Arg(args, "days"), out var d) ? d : Scope.AllDays);
+        foreach (var phone in PhoneQueries.Devices(path))
+        {
+            var q = new PhoneQueries(path, phone.Id);
+            var o = q.Overview(scope);
+            var f = o.Phone!;
+            var apps = q.ByApp(scope);
+            var sync = q.Sync(1);
+            Console.WriteLine($"{phone.Label} [{phone.Slug}] Android {phone.Release} (API {phone.Sdk}){(f.ScreenEvents ? "" : " - no screen events, headline is time in apps")}");
+            Console.WriteLine($"  {o.FirstDate} .. {o.LatestDate}, {o.DaysWithData} days with data");
+            Console.WriteLine($"  latest {o.Latest,12:N0} ms  per day {o.DailyAverage,12:N0} ms  all {o.Total,14:N0} ms ({Format.Duration(o.Total)})");
+            if (f.ScreenEvents)
+                Console.WriteLine($"  unlocks latest {f.UnlocksLatest}, per day {f.UnlocksPerDay}, all {f.UnlocksTotal}; in apps {f.InApps:N0} ms ({(o.Total > 0 ? (double)f.InApps / o.Total : 0):0.00}x)");
+            Console.WriteLine($"  {o.AppCount} apps, {apps.Apps.Count(a => a.Detailed)} with pages; top five:");
+            foreach (var a in apps.Apps.Take(5)) Console.WriteLine($"    {a.Name,-30} {a.Ms,13:N0} ms {a.Opens,6} opens {a.Days,4}d");
+            Console.WriteLine($"  runs {sync.TotalRuns}, last success {sync.LastSuccess?.FinishedAt ?? "never"}, reach {(sync.ReachHours is { } h ? Math.Round(h) + " h" : "-")}");
+        }
+        return 0;
+    }
+
+    private static int InboxCommand(string[] args)
+    {
+        var dir = RequireDataDir();
+        var settings = DeviceSettings.Load(dir);
+        if (Flag(args, "drain"))
+        {
+            if (settings.Inbox is not { IsSet: true } inbox) throw new InvalidOperationException("no inbox is set; run screentime inbox --url ... --key ... first");
+            using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.AllowSystemDrive);
+            var r = Inbox.DrainAsync(db, inbox, AppPaths.BackupPath(dir), Console.WriteLine,
+                retryFailed: Flag(args, "retry-failed"), dryRun: Flag(args, "dry-run")).GetAwaiter().GetResult();
+            Console.WriteLine($"landed {r.Landed}, failed {r.Failed}, {r.RowsWritten} segments written, backup {r.BackupStatus ?? "not needed"}");
+            return r.Failed > 0 ? 1 : 0;
+        }
+        var url = Arg(args, "url") ?? throw new ArgumentException("--url <https://...> is required");
+        var key = Arg(args, "key") ?? throw new ArgumentException("--key <inbox-key.pem> is required");
+        if (!url.StartsWith("https://", StringComparison.Ordinal)) throw new ArgumentException("the inbox address must be https://");
+        var next = new InboxSettings { Url = url.TrimEnd('/'), KeyPath = Path.GetFullPath(key), TokensPath = Arg(args, "tokens") is { } t ? Path.GetFullPath(t) : null };
+        // Checked before saving: a key or tokens file that does not load would
+        // only show up later, as a note in every save's log.
+        using (var k = Inbox.LoadKey(next.KeyPath)) Console.WriteLine($"key      : {Inbox.Fingerprint(Inbox.PublicKeyB64(k))}");
+        Inbox.LoadTokens(next);
+        Console.WriteLine($"tokens   : {next.ResolvedTokensPath}");
+        settings.Inbox = next;
+        settings.Save(dir);
+        Console.WriteLine($"inbox    : {next.Url} (emptied with every save and on Sync now)");
         return 0;
     }
 

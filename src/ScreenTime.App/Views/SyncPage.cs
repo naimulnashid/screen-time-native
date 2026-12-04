@@ -157,15 +157,17 @@ public sealed class SyncPage(PageContext ctx) : IPage
     /// <summary>
     /// Newest and Oldest at the ends, Newer and Older one step each, the page
     /// numbers around this one (Core/View/Pages), and a box that goes straight
-    /// to any page. Page 1 is the newest. The web dashboard's pager.
+    /// to any page. Page 1 is the newest. The web dashboard's pager, shared
+    /// with a phone's Sync Status.
     /// </summary>
-    private FrameworkElement Pager(int pages)
+    private FrameworkElement Pager(int pages) => Pager(_page, pages, page =>
     {
-        void Go(int page)
-        {
-            _page = Math.Clamp(page, 1, pages);
-            ctx.Redraw();
-        }
+        _page = Math.Clamp(page, 1, pages);
+        ctx.Redraw();
+    });
+
+    internal static FrameworkElement Pager(int _page, int pages, Action<int> Go)
+    {
 
         var pager = new WrapPanel { HorizontalSpacing = 7, VerticalSpacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
         Button Step(string label, int to, bool enabled, string tip)

@@ -18,7 +18,7 @@ public sealed class ActivityPage(PageContext ctx) : IPage
 
     public Route Back { get; } = new(PageKind.Overview);
 
-    public void Load() => _days = ctx.State.Queries!.HeatmapDays();
+    public void Load() => _days = ctx.State.Current!.HeatmapDays();
 
     public void Placeholder() => _days = Views.Placeholder.Heat();
 

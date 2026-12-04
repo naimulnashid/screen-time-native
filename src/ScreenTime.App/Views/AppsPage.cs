@@ -34,7 +34,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
     private bool _expanded;
     private bool _showHidden;
 
-    public void Load() => _data = ctx.State.Queries!.ByApp(Scope.All);
+    public void Load() => _data = ctx.State.Current!.ByApp(Scope.All);
 
     public void Placeholder() => _data = Views.Placeholder.ByApp();
 
@@ -49,14 +49,27 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
         void Open(AppRow a) => ctx.Navigate(new Route(PageKind.App, a.Key));
         var shown = data.Apps.Where(a => !a.Hidden).ToList();
-        page.Children.Add(Ui.Panel("Top apps", "Grouped by resolved app, not by executable path. Hover a bar for time, share and opens.", null,
+        var phone = ctx.State.Phone is not null;
+        page.Children.Add(Ui.Panel("Top apps", phone ? "Time in each app, by package. Hover a bar for time, share and opens." : "Grouped by resolved app, not by executable path. Hover a bar for time, share and opens.", null,
             new TopAppsChart(shown.Take(8).ToList(), Measure.Time, ctx.State.Colors, open: Open)));
         // Its own sort, not a slice of the list above: the top eight by time
         // are not the top eight by opens, which is the reason for a second chart.
-        var opened = shown.Where(a => a.Opens > 0).OrderByDescending(a => a.Opens).ThenByDescending(a => a.Ms).Take(8).ToList();
+        // A phone's home screen is passed through between apps, not opened:
+        // it would top this chart by far. It keeps its time everywhere.
+        var opened = shown.Where(a => a.Opens > 0 && !a.Home).OrderByDescending(a => a.Opens).ThenByDescending(a => a.Ms).Take(8).ToList();
+        var homes = shown.Where(a => a.Home && a.Opens > 0).ToList();
         if (opened.Count > 0)
-            page.Children.Add(Ui.Panel("Most opened", "Ranked by how often you switched to it. Hover a bar for time and share.", null,
-                new TopAppsChart(opened, Measure.Count, ctx.State.Colors, open: Open)));
+        {
+            var body = new StackPanel();
+            body.Children.Add(new TopAppsChart(opened, Measure.Count, ctx.State.Colors, open: Open));
+            if (homes.Count > 0)
+            {
+                var note = Parts.Note($"{string.Join(", ", homes.Select(h => h.Name))} {(homes.Count == 1 ? "is" : "are")} left out, with {Format.Opens(homes.Sum(h => h.Opens))}: the home screen is what you pass through between apps, not something you open.");
+                note.Margin = new Thickness(0, 14, 0, 0);
+                body.Children.Add(note);
+            }
+            page.Children.Add(Ui.Panel("Most opened", "Ranked by how often you switched to it. Hover a bar for time and share.", null, body));
+        }
 
         var folded = shown.Any(a => !a.Listed);
         page.Children.Add(Ui.Panel("Apps",

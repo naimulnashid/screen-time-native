@@ -51,6 +51,23 @@ public static class Placeholder
             new KindTotals(664 * Hour, 310 * Hour, 2 * Hour, 1400 * Hour), daily, Hourly(), Ranged(20 * Minute), Ranged(4));
     }
 
+    /// <summary>A phone's overview: the PC's shape with the phone's own figures, so its unlock row and last card are in the skeleton.</summary>
+    public static OverviewData PhoneOverview(bool screenEvents) => Overview() with
+    {
+        Kinds = KindTotals.Empty,
+        Phone = new PhoneFacts(screenEvents, 400 * Hour, 60, 70, 7000, 480 * Hour, 184 * Hour, ["Launcher"]),
+    };
+
+    public static PhoneSyncData PhoneSync()
+    {
+        var runs = Enumerable.Range(0, PageSizeRuns).Select(i =>
+        {
+            var at = Time.Iso(DateTime.UtcNow.AddMinutes(-90 * i));
+            return new PhoneRun(PageSizeRuns - i, "android-inbox", at, at, "success", 120, 0, 30, "ok", null);
+        }).ToList();
+        return new PhoneSyncData(runs, 400, runs[0], 0.5, 240, 0.4, 664 * Hour, 640 * Hour, 480 * Hour, 100, 120, Day(99), Day(0));
+    }
+
     public static ByAppData ByApp()
     {
         var rows = Apps.Concat(["Notepad", "VLC", "Task Manager", "Windows Settings", "Snipping Tool", "Microsoft Store", "Setup (setup.exe)"])

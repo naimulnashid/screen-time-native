@@ -14,6 +14,12 @@ public sealed class DeviceSettings
     /// </summary>
     public string? DeviceLabel { get; set; }
 
+    /// <summary>
+    /// The phones' cloud inbox, emptied with every save (every 15 minutes) and
+    /// on Sync now; null when no phone reports to this PC. See <see cref="Phones.Inbox"/>.
+    /// </summary>
+    public Phones.InboxSettings? Inbox { get; set; }
+
     public string Label => string.IsNullOrWhiteSpace(DeviceLabel) ? Environment.MachineName : DeviceLabel.Trim();
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

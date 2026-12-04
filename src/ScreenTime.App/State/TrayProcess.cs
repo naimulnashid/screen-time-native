@@ -302,7 +302,7 @@ public sealed class TrayProcess : IDisposable
         if (AppPaths.DataDir is null) return;
         try
         {
-            await Task.Run(() => Ingest.Run(new IngestOptions { ForceBackup = true }));
+            await Task.Run(() => Ingest.Run(new IngestOptions { ForceBackup = true, DrainInbox = true }));
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
         {

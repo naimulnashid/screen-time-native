@@ -22,7 +22,8 @@ namespace ScreenTime.App.Theme;
 /// sampler that stopped - so it reads as signal, not decoration.</para>
 /// <para><b>The accent is the web dashboard's laptop violet</b>, #7c5cff, so the
 /// two read as one product; the Data Usage apps are blue on purpose, which is
-/// how the siblings tell apart at a glance.</para>
+/// how the siblings tell apart at a glance. A phone's pages are Android Green
+/// (<see cref="SetPhone"/>), the web's phone accent in both apps.</para>
 /// <para>Contrast is measured, not judged. Dark: <c>TextFaint</c> (#7c7c88)
 /// clears 4.6:1 on every panel; solid controls use <c>AccentFill</c> (#795af9,
 /// white on it 4.52:1 - #7c5cff itself fails at 4.35:1). Light: text-muted
@@ -49,7 +50,7 @@ public static class Palette
     private sealed record Tokens(
         Color Bg, Color Surface, Color SurfaceHover, Color Inset, Color Border, Color BorderBright,
         Color Grid, Color Text, Color TextMuted, Color TextFaint, Color TooltipBg, Color Warn, Color Good,
-        Color RowBorder, Color Accent, Color AccentBright, Color AccentFill, Color Locked, Color Unknown, Color Asleep,
+        Color RowBorder, Color Accent, Color AccentBright, Color AccentFill, Color OnAccentFill, Color Locked, Color Unknown, Color Asleep,
         Color HeatNone, Color HeatNoneRing, Color HoverWash, Color Plate, Color Chrome, string[] Heat,
         double AccentDim, double AccentBorder, double AccentBorderStrong,
         double InkMin, double InkMax, double InkTextMin, double InkTextMax);
@@ -59,7 +60,7 @@ public static class Palette
         Border: Hex("#1e1e22"), BorderBright: Hex("#2c2c33"), Grid: Hex("#1a1a1e"),
         Text: Hex("#f5f5f7"), TextMuted: Hex("#a1a1aa"), TextFaint: Hex("#7c7c88"), TooltipBg: Hex("#0c0c0e"),
         Warn: Hex("#ff4d4f"), Good: Hex("#22c55e"), RowBorder: Hex("#1e1e22", 0.6),
-        Accent: Hex("#7c5cff"), AccentBright: Hex("#9b82ff"), AccentFill: Hex("#795af9"),
+        Accent: Hex("#7c5cff"), AccentBright: Hex("#9b82ff"), AccentFill: Hex("#795af9"), OnAccentFill: Hex("#ffffff"),
         // Where the time went: locked is the accent at a third, so it reads as
         // "the machine was in use, but nobody at it"; unattributed and asleep
         // are neutrals, asleep the quieter - absence must read as absence.
@@ -91,7 +92,7 @@ public static class Palette
         Border: Hex("#e3e5ea"), BorderBright: Hex("#cfd2d9"), Grid: Hex("#eceef2"),
         Text: Hex("#16171a"), TextMuted: Hex("#52525b"), TextFaint: Hex("#6b6b76"), TooltipBg: Hex("#ffffff"),
         Warn: Hex("#b42318"), Good: Hex("#15803d"), RowBorder: Hex("#e3e5ea"),
-        Accent: Hex("#6644e8"), AccentBright: Hex("#5a38d6"), AccentFill: Hex("#6644e8"),
+        Accent: Hex("#6644e8"), AccentBright: Hex("#5a38d6"), AccentFill: Hex("#6644e8"), OnAccentFill: Hex("#ffffff"),
         Locked: Mix(Hex("#ffffff"), Hex("#6644e8"), 0.38), Unknown: Mix(Hex("#ffffff"), Hex("#52525b"), 0.45),
         Asleep: Mix(Hex("#ffffff"), Hex("#52525b"), 0.22),
         // Until 2026-10-01 the hover fill was #f5f7fa, the no-data cell #fbfbfc
@@ -104,10 +105,49 @@ public static class Palette
         AccentDim: 0.10, AccentBorder: 0.30, AccentBorderStrong: 0.42,
         InkMin: 0, InkMax: 74, InkTextMin: 0, InkTextMax: 50);
 
+    /// <summary>
+    /// A phone's pages wear Android Green, as on the web dashboard: green
+    /// identifies the DEVICE, so which one you are looking at is plain at a
+    /// glance. The web's values (accent.ts): white on the green fill is
+    /// 1.78:1, so dark fills carry near-black text; on the light theme the
+    /// green deepens to #0d7340 (5.9:1 on white) and carries white.
+    /// </summary>
+    private static readonly Tokens PhoneDark = Dark with
+    {
+        Accent = Hex("#3ddc84"), AccentBright = Hex("#66eda5"), AccentFill = Hex("#3ddc84"), OnAccentFill = Hex("#05140c"),
+        Locked = Mix(Hex("#0a0a0b"), Hex("#3ddc84"), 0.34),
+        Heat = ["#131519", "#0d3a24", "#125234", "#1a7b4c", "#3ddc84", "#8af0b8"],
+    };
+
+    private static readonly Tokens PhoneLight = Light with
+    {
+        Accent = Hex("#0d7340"), AccentBright = Hex("#0b6b3a"), AccentFill = Hex("#0d7340"), OnAccentFill = Hex("#ffffff"),
+        Locked = Mix(Hex("#ffffff"), Hex("#0d7340"), 0.38),
+        Heat = ["#e1e6ed", "#c3ead3", "#8dd6ad", "#4dba80", "#1f9457", "#0d6b3c"],
+    };
+
     private static Tokens _t = Dark;
 
     /// <summary>Whether the light theme is applied.</summary>
     public static bool IsLight { get; private set; }
+
+    /// <summary>Whether a phone's accent is applied.</summary>
+    public static bool IsPhone { get; private set; }
+
+    /// <summary>A device's accent and its bright step on the current theme, for the sidebar's rows.</summary>
+    public static (Color Accent, Color Bright) AccentOf(bool phone)
+    {
+        var t = Pick(IsLight, phone);
+        return (t.Accent, t.AccentBright);
+    }
+
+    private static Tokens Pick(bool light, bool phone) => (light, phone) switch
+    {
+        (true, true) => PhoneLight,
+        (true, false) => Light,
+        (false, true) => PhoneDark,
+        _ => Dark,
+    };
 
     public static Color Bg => _t.Bg;
     public static Color Surface => _t.Surface;
@@ -178,7 +218,7 @@ public static class Palette
     public static readonly SolidColorBrush AccentBorderBrush = new();
     public static readonly SolidColorBrush AccentBorderStrongBrush = new();
     public static readonly SolidColorBrush AccentFillBrush = new();
-    public static readonly SolidColorBrush OnAccentFillBrush = new(Colors.White);
+    public static readonly SolidColorBrush OnAccentFillBrush = new();
     public static readonly SolidColorBrush LockedBrush = new();
     public static readonly SolidColorBrush UnknownBrush = new();
     public static readonly SolidColorBrush AsleepBrush = new();
@@ -209,9 +249,22 @@ public static class Palette
     {
         if (light == IsLight) return;
         IsLight = light;
-        _t = light ? Light : Dark;
+        _t = Pick(IsLight, IsPhone);
         Paint();
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Switches the accent between the PC's violet and a phone's green.
+    /// Raises nothing: the window rebuilds the page it is switching to anyway,
+    /// and that rebuild repaints whatever baked a colour in.
+    /// </summary>
+    public static void SetPhone(bool phone)
+    {
+        if (phone == IsPhone) return;
+        IsPhone = phone;
+        _t = Pick(IsLight, IsPhone);
+        Paint();
     }
 
     private static void Paint()
@@ -244,6 +297,7 @@ public static class Palette
         AccentBorderBrush.Color = WithAlpha(_t.Accent, _t.AccentBorder);
         AccentBorderStrongBrush.Color = WithAlpha(_t.Accent, _t.AccentBorderStrong);
         AccentFillBrush.Color = _t.AccentFill;
+        OnAccentFillBrush.Color = _t.OnAccentFill;
         LockedBrush.Color = _t.Locked;
         UnknownBrush.Color = _t.Unknown;
         AsleepBrush.Color = _t.Asleep;

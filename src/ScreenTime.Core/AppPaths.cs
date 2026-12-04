@@ -58,6 +58,16 @@ public static class AppPaths
 
     public static string LogosDir(string dataDir) => Path.Combine(dataDir, "logos");
 
+    /// <summary>
+    /// A phone's logos, <c>logos\&lt;slug&gt;</c>: the web dashboard's device
+    /// folders, because a name like Camera or Gallery is a different picture on
+    /// every phone.
+    /// </summary>
+    public static string PhoneLogosDir(string dataDir, string slug) => Path.Combine(LogosDir(dataDir), slug);
+
+    /// <summary>A phone's brand colours, display name to hex, beside the PC's <see cref="ColoursPath"/>.</summary>
+    public static string PhoneColoursPath(string dataDir, string slug) => Path.Combine(dataDir, $"colours.{slug}.json");
+
     public static string SettingsPath(string dataDir) => Path.Combine(dataDir, "settings.json");
 
     /// <summary>
