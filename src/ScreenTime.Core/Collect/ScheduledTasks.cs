@@ -46,7 +46,7 @@ public static class ScheduledTasks
     /// <summary>Start a registered task now.</summary>
     public static void Run(string name)
     {
-        var task = Find(name) ?? throw new InvalidOperationException($"The '{name}' task is not registered. Run tools\\Install.ps1 to register it.");
+        var task = Find(name) ?? throw new InvalidOperationException($"The '{name}' task is not registered. Run scripts\\Install.ps1 to register it.");
         task.Run(null);
     }
 }

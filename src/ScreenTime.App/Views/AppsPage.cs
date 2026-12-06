@@ -1,4 +1,4 @@
-using ScreenTime.App.Charts;
+using ScreenTime.App.Charting;
 using ScreenTime.App.Controls;
 using ScreenTime.App.Theme;
 using ScreenTime.Core.Query;
@@ -47,11 +47,19 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
         if (data.Apps.Count == 0) return Shell.NoData(ctx);
 
-        void Open(AppRow a) => ctx.Navigate(new Route(PageKind.App, a.Key));
+        void Open(RankBar b) => ctx.Navigate(new Route(PageKind.App, b.Id));
+        // Onyx's ranking, each bar in its app's own colour; a bar whose app has a page opens it.
+        RankChart Rank(IReadOnlyList<AppRow> apps, Measure measure)
+        {
+            long Of(AppRow a) => measure == Measure.Time ? a.Ms : a.Opens;
+            var unit = ChartUnit.For(apps.Count == 0 ? 0 : apps.Max(Of), measure);
+            return new RankChart(apps.Select(a => new RankBar(a.Key, a.Name, unit.Of(Of(a)), AppTheme.Hex(AppTheme.App(ctx.State.Colors, a.Name)), a.Detailed)),
+                unit.Full, unit.Tick, whole: measure == Measure.Time ? "all app time" : "all opens", open: Open);
+        }
         var shown = data.Apps.Where(a => !a.Hidden).ToList();
         var phone = ctx.State.Phone is not null;
-        page.Children.Add(Ui.Panel("Top apps", phone ? "Time in each app, by package. Hover a bar for time, share and opens." : "Grouped by resolved app, not by executable path. Hover a bar for time, share and opens.", null,
-            new TopAppsChart(shown.Take(8).ToList(), Measure.Time, ctx.State.Colors, open: Open)));
+        page.Children.Add(Ui.Panel("Top apps", phone ? "Time in each app, by package." : "Grouped by resolved app, not by executable path.", null,
+            Rank(shown.Take(8).ToList(), Measure.Time)));
         // Its own sort, not a slice of the list above: the top eight by time
         // are not the top eight by opens, which is the reason for a second chart.
         // A phone's home screen is passed through between apps, not opened:
@@ -61,14 +69,14 @@ public sealed class AppsPage(PageContext ctx) : IPage
         if (opened.Count > 0)
         {
             var body = new StackPanel();
-            body.Children.Add(new TopAppsChart(opened, Measure.Count, ctx.State.Colors, open: Open));
+            body.Children.Add(Rank(opened, Measure.Count));
             if (homes.Count > 0)
             {
                 var note = Parts.Note($"{string.Join(", ", homes.Select(h => h.Name))} {(homes.Count == 1 ? "is" : "are")} left out, with {Format.Opens(homes.Sum(h => h.Opens))}: the home screen is what you pass through between apps, not something you open.");
                 note.Margin = new Thickness(0, 14, 0, 0);
                 body.Children.Add(note);
             }
-            page.Children.Add(Ui.Panel("Most opened", "Ranked by how often you switched to it. Hover a bar for time and share.", null, body));
+            page.Children.Add(Ui.Panel("Most opened", "Ranked by how often you switched to it.", null, body));
         }
 
         var folded = shown.Any(a => !a.Listed);
@@ -86,9 +94,9 @@ public sealed class AppsPage(PageContext ctx) : IPage
         {
             var active = ctx.State.AppsView == view;
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 13, Foreground = active ? Palette.OnAccentFillBrush : Palette.TextMutedBrush, VerticalAlignment = VerticalAlignment.Center });
-            content.Children.Add(Ui.Text(label, 14, 500, active ? Palette.OnAccentFillBrush : Palette.TextMutedBrush, selectable: false));
-            var chip = Ui.Chip("", active, 14);
+            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 13, Foreground = active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(Ui.Text(label, TextStyle.Small, 500, active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, selectable: false));
+            var chip = Ui.Chip("", active, small: true);
             chip.Content = content;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, $"Show apps as a {view}");
             chip.Click += (_, _) =>
@@ -147,7 +155,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
         }
         if (!_expanded && rest.Count > 0)
         {
-            var note = Ui.Text($"{rest.Count} more, {Format.Duration(rest.Sum(a => a.Ms))} between them", 15, 400, Palette.TextMutedBrush);
+            var note = Ui.Text($"{rest.Count} more, {Format.Duration(rest.Sum(a => a.Ms))} between them", TextStyle.Small, 400, OnyxTheme.TextDimBrush);
             note.VerticalAlignment = VerticalAlignment.Center;
             more.Children.Add(note);
         }
@@ -157,7 +165,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
     private UIElement Table(List<AppRow> rows, IReadOnlyList<(string Key, string Name)> candidates)
     {
-        Column Sortable(string header, string key, bool left = false, double? width = null) =>
+        Controls.Column Sortable(string header, string key, bool left = false, double? width = null) =>
             new(header, Width: width, Left: left, OnSort: () =>
             {
                 if (_sort == key) _asc = !_asc;
@@ -183,8 +191,8 @@ public sealed class AppsPage(PageContext ctx) : IPage
             table.AddRow([
                 name,
                 DataTable.Cell(Format.Duration(a.Ms), weight: 600),
-                DataTable.Cell(Format.Count(a.Opens), Palette.TextMutedBrush),
-                DataTable.Cell(Format.Count(a.Days), Palette.TextFaintBrush),
+                DataTable.Cell(Format.Count(a.Opens), OnyxTheme.TextDimBrush),
+                DataTable.Cell(Format.Count(a.Days), OnyxTheme.TextFaintBrush),
             ]);
         }
         return table.Build();
@@ -212,29 +220,29 @@ public sealed class AppsPage(PageContext ctx) : IPage
             top.Children.Add(menu);
             stack.Children.Add(top);
 
-            var title = Ui.Text(a.Name, 16.5, 600, selectable: false);
+            var title = Ui.Text(a.Name, TextStyle.Body, 600, selectable: false);
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             Ui.SetTip(title, a.Detailed ? $"{a.Name} - open detail" : $"{a.Name} - under a minute recorded, too little for a detail page");
             stack.Children.Add(title);
             if (a.System || a.Hidden)
             {
                 var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 6, 0, 0) };
-                if (a.System) badges.Children.Add(Ui.Badge("system", size: 11.2, padding: new Thickness(7, 1.5, 7, 2)));
-                if (a.Hidden) badges.Children.Add(Ui.Badge("hidden", size: 11.2, padding: new Thickness(7, 1.5, 7, 2)));
+                if (a.System) badges.Children.Add(Ui.Badge("system", padding: new Thickness(7, 1.5, 7, 2)));
+                if (a.Hidden) badges.Children.Add(Ui.Badge("hidden", padding: new Thickness(7, 1.5, 7, 2)));
                 stack.Children.Add(badges);
             }
-            var total = Ui.Text(Format.Duration(a.Ms), 25, 650, Palette.TextBrush, -0.02, numeric: true);
+            var total = Ui.Text(Format.Duration(a.Ms), TextStyle.H2, 650, OnyxTheme.TextBrush, -0.02, numeric: true);
             total.Margin = new Thickness(0, 11, 0, 0);
             stack.Children.Add(total);
-            var opens = Ui.Text(Format.Opens(a.Opens), 14, 400, Palette.TextMutedBrush, numeric: true);
+            var opens = Ui.Text(Format.Opens(a.Opens), TextStyle.Small, 400, OnyxTheme.TextDimBrush, numeric: true);
             opens.Margin = new Thickness(0, 2, 0, 0);
             stack.Children.Add(opens);
-            stack.Children.Add(Ui.Text($"{a.Days} active {(a.Days == 1 ? "day" : "days")}", 13, 400, Palette.TextFaintBrush));
+            stack.Children.Add(Ui.Text($"{a.Days} active {(a.Days == 1 ? "day" : "days")}", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
 
             var card = new Border
             {
-                Background = Palette.InsetBrush,
-                BorderBrush = Palette.BorderBrush,
+                Background = OnyxTheme.SurfaceInsetBrush,
+                BorderBrush = OnyxTheme.BorderBrush,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(Ui.RadiusSmall),
                 Padding = new Thickness(18, 17, 18, 16),
@@ -244,15 +252,15 @@ public sealed class AppsPage(PageContext ctx) : IPage
             Ui.HoverLift(card, 3);
             card.PointerEntered += (_, _) =>
             {
-                card.Background = Palette.SurfaceBrush;
-                if (a.Detailed) card.BorderBrush = Palette.AccentBorderBrush;
+                card.Background = OnyxTheme.SurfaceBrush;
+                if (a.Detailed) card.BorderBrush = OnyxTheme.AccentGlowBrush;
                 menu.Opacity = 1;
                 if (a.Hidden) card.Opacity = 1;
             };
             card.PointerExited += (_, _) =>
             {
-                card.Background = Palette.InsetBrush;
-                card.BorderBrush = Palette.BorderBrush;
+                card.Background = OnyxTheme.SurfaceInsetBrush;
+                card.BorderBrush = OnyxTheme.BorderBrush;
                 if (menu.FocusState == FocusState.Unfocused) menu.Opacity = 0;
                 if (a.Hidden) card.Opacity = 0.6;
             };

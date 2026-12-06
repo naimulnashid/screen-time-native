@@ -25,7 +25,7 @@ so the interesting boundaries are local ones:
   Anything that lets another local account read or alter the history, or
   makes the app execute something it reads from the data folder (a logo, a
   settings file), is in scope.
-- **The installer and uninstaller** (`tools\Install.ps1`, `Uninstall.ps1`),
+- **The installer and uninstaller** (`scripts\Install.ps1`, `Uninstall.ps1`),
   which register the task. Neither asks for, or should ever need,
   administrator rights.
 

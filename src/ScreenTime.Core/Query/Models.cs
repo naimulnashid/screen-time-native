@@ -45,7 +45,7 @@ public sealed record KindTotals(long Active, long Locked, long Unknown, long Gap
 /// A stacked chart: its bands (an app's key, or null for Other), each band's
 /// display name in the same order, and the days.
 /// </summary>
-public sealed record StackData(IReadOnlyList<StackSeries> Series, IReadOnlyList<string> Names, IReadOnlyList<StackPoint> Points)
+public sealed record StackData(IReadOnlyList<StackBand> Series, IReadOnlyList<string> Names, IReadOnlyList<StackPoint> Points)
 {
     public static readonly StackData Empty = new([], [], []);
 }

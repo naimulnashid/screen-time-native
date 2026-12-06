@@ -4,7 +4,7 @@ namespace ScreenTime.Core.View;
 public sealed record StackInput(string Date, string Id, long Value);
 
 /// <summary>A band of a stacked chart: an app's key, or null for Other.</summary>
-public sealed record StackSeries(string? Id, long Total);
+public sealed record StackBand(string? Id, long Total);
 
 /// <summary>One day: a value per series, in series order. <see cref="Recorded"/> is false on a day nothing was recorded.</summary>
 public sealed record StackPoint(string Date, bool Recorded, long[] Values);
@@ -20,7 +20,7 @@ public static class Stack
     /// when there IS an everything else. Days run from the first to the last in
     /// <paramref name="recorded"/> or the rows; a day in neither is not recorded.
     /// </summary>
-    public static (List<StackSeries> Series, List<StackPoint> Points) ByApp(IEnumerable<StackInput> rows, IEnumerable<string> recorded, int topN = 8)
+    public static (List<StackBand> Series, List<StackPoint> Points) ByApp(IEnumerable<StackInput> rows, IEnumerable<string> recorded, int topN = 8)
     {
         var totals = new Dictionary<string, long>();
         var perDay = new Dictionary<string, Dictionary<string, long>>();
@@ -33,9 +33,9 @@ public static class Stack
         }
 
         var ranked = totals.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).ToList();
-        var series = ranked.Take(topN).Select(kv => new StackSeries(kv.Key, kv.Value)).ToList();
+        var series = ranked.Take(topN).Select(kv => new StackBand(kv.Key, kv.Value)).ToList();
         var rest = ranked.Skip(topN).Sum(kv => kv.Value);
-        if (ranked.Count > topN) series.Add(new StackSeries(null, rest));
+        if (ranked.Count > topN) series.Add(new StackBand(null, rest));
         var index = series.Select((s, i) => (s.Id, i)).Where(x => x.Id is not null).ToDictionary(x => x.Id!, x => x.i);
         var other = ranked.Count > topN ? series.Count - 1 : -1;
 
@@ -76,28 +76,6 @@ public static class Stack
             }
         }
         return best;
-    }
-}
-
-/// <summary>Which days the Daily trend marks as well above trend.</summary>
-/// <remarks>
-/// 1.5x the mean of the RECORDED days (an unrecorded day is no evidence of a
-/// quiet one), the web dashboard's <c>spikeThreshold()</c>. Data Usage marks
-/// 2.5x, but bytes have no ceiling and a day of screen time cannot pass 24
-/// hours: measured there 2026-11-03, no day on the laptop reached 1.6x its
-/// mean, so 2.5x would never mark one.
-/// </remarks>
-public static class Trend
-{
-    public const double SpikeFactor = 1.5;
-
-    /// <summary>The value above which a day is marked, or null with under three recorded days to compare.</summary>
-    public static long? SpikeThreshold(IEnumerable<DailyPoint> points)
-    {
-        var recorded = points.Where(p => p.Ms is not null).Select(p => p.Ms!.Value).ToList();
-        if (recorded.Count < 3) return null;
-        var mean = recorded.Average();
-        return mean > 0 ? (long)(mean * SpikeFactor) : null;
     }
 }
 

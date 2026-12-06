@@ -1,4 +1,4 @@
-using ScreenTime.App.Charts;
+using ScreenTime.App.Charting;
 using ScreenTime.App.Theme;
 using ScreenTime.Core.View;
 using Microsoft.UI.Xaml;
@@ -27,10 +27,10 @@ public sealed class ActivityPage(PageContext ctx) : IPage
         var page = new StackPanel();
         var back = Ui.Link("← Overview", () => ctx.Navigate(Back));
         back.Margin = new Thickness(0, 0, 0, 10);
-        page.Children.Add(Parts.PageHead("Activity", "Every day recorded, six months to a row, on one colour scale.", before: back));
+        page.Children.Add(Parts.PageHead("Activity", null, before: back));
 
-        var earliest = _days.Count > 0 ? _days.Min(d => d.Date) : null;
-        var blocks = Heatmap.Expanded(_days, earliest);
+        // Opens on the earliest day held, never a date fixed in code (Onyx's Expanded).
+        var blocks = Heatmap.Expanded(_days);
         var max = blocks.Count == 0 ? 0 : blocks.Max(b => b.Peak);
         var body = new StackPanel();
         for (var i = 0; i < blocks.Count; i++)
@@ -39,15 +39,15 @@ public sealed class ActivityPage(PageContext ctx) : IPage
             var head = new Grid { Margin = new Thickness(7, i == 0 ? 0 : 22, 7, 4) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(Ui.Text(Heatmap.BlockLabel(block), 15, 600));
-            var total = Ui.Text(Format.Duration(block.Total), 15, 500, Palette.TextMutedBrush, numeric: true);
+            head.Children.Add(Ui.Text(Heatmap.BlockLabel(block), TextStyle.Small, 600));
+            var total = Ui.Text(Format.Duration(block.Total), TextStyle.Small, 500, OnyxTheme.TextDimBrush, numeric: true);
             Grid.SetColumn(total, 1);
             head.Children.Add(total);
             body.Children.Add(head);
-            body.Children.Add(new HeatmapView(block, max));
+            body.Children.Add(new HeatmapView(block, max, ms => Format.Duration(ms), Format.DayLong));
         }
-        var span = blocks.Count > 0 ? $"since {Format.DayShort(blocks[0].First)}, {blocks[0].First[..4]}" : "";
-        body.Children.Add(HeatmapView.Legend(blocks.Sum(b => b.Total), blocks.Sum(b => b.ActiveDays), span, null));
+        var span = blocks.Count > 0 ? $" since {Format.DayShort(blocks[0].First)} {blocks[0].First[..4]}" : "";
+        body.Children.Add(HeatmapView.Legend(OverviewPage.HeatSummary(blocks.Sum(b => b.Total), blocks.Sum(b => b.ActiveDays), span)));
         page.Children.Add(Ui.Panel(ctx.State.Device.Label,
             "Active time per day. Outlined days were never recorded - before the sampler existed, or while it was not running - which is not the same as a quiet day.",
             null, body));

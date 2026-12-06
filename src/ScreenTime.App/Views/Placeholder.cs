@@ -37,7 +37,7 @@ public static class Placeholder
     private static StackData Stack(long unit, int days)
     {
         var names = Apps.Append("Other").ToList();
-        var series = names.Select((n, i) => new StackSeries(n == "Other" ? null : n, (9 - i) * unit * 100)).ToList();
+        var series = names.Select((n, i) => new StackBand(n == "Other" ? null : n, (9 - i) * unit * 100)).ToList();
         var points = Daily(Math.Min(days, 100)).Select(d => new StackPoint(d.Date, true, names.Select((_, i) => (9 - i) * unit).ToArray())).ToList();
         return new StackData(series, names, points);
     }
@@ -105,7 +105,7 @@ public static class Placeholder
         return new SyncData(runs, 400, runs[0], 0.1, 0, new KindTotals(664 * Hour, 310 * Hour, 2 * Hour, 1400 * Hour), 100, Day(99), Day(0));
     }
 
-    private const int PageSizeRuns = 25;
+    private const int PageSizeRuns = Pages.PageSize;
 
     public static SamplerStatus Sampler() => new(true, Time.Iso(DateTime.UtcNow), 1, Time.Iso(DateTime.UtcNow.AddHours(-3)),
         new InFlight { Kind = "app", App = "Code.exe", Ms = 4 * Minute, Start = Time.Iso(DateTime.UtcNow) });

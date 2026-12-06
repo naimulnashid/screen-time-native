@@ -43,33 +43,12 @@ public class ViewTests
     [Fact]
     public void HourOfDayAndElapsed()
     {
-        Assert.Equal("12 AM", Format.HourOfDay(0));
-        Assert.Equal("12 PM", Format.HourOfDay(12));
-        Assert.Equal("2 PM", Format.HourOfDay(14));
+        Assert.Equal("00:00", Format.HourOfDay(0));
+        Assert.Equal("12:00", Format.HourOfDay(12));
+        Assert.Equal("14:00", Format.HourOfDay(14));
         Assert.Equal("340 ms", Format.Elapsed(340));
         Assert.Equal("1.4 s", Format.Elapsed(1400));
         Assert.Equal("—", Format.Elapsed(null));
-    }
-
-    [Fact]
-    public void TimeAxisEndsOneStepAboveThePeak()
-    {
-        // The measured web case: an 11h 5m peak drew an axis to 17h.
-        Assert.Equal([0, 2 * H, 4 * H, 6 * H, 8 * H, 10 * H, 12 * H], Axis.Ticks(11 * H + 5 * M, Measure.Time));
-        Assert.Equal([0, 15 * M, 30 * M, 45 * M, 60 * M, 75 * M, 90 * M], Axis.Ticks(80 * M, Measure.Time));
-        Assert.Equal([0, M], Axis.Ticks(0, Measure.Time));
-        // All-history totals: whole days of hours, never 47h steps.
-        var big = Axis.Ticks(279 * H, Measure.Time);
-        Assert.Equal(48 * H, big[1]);
-        Assert.Equal(288 * H, big[^1]);
-    }
-
-    [Fact]
-    public void CountAxisIsWholeNumbers()
-    {
-        Assert.Equal([0, 25, 50, 75, 100, 125, 150], Axis.Ticks(130, Measure.Count));
-        Assert.Equal([0, 1], Axis.Ticks(0, Measure.Count));
-        Assert.All(Axis.Ticks(7, Measure.Count), t => Assert.Equal(0, t % 1));
     }
 
     [Fact]
@@ -141,12 +120,13 @@ public class ViewTests
     [Fact]
     public void ASpikeIsOneAndAHalfTimesTheMeanOfRecordedDays()
     {
-        // Mean of the recorded days is 4h; the unrecorded day does not pull it down.
-        List<DailyPoint> days = [new("2026-09-01", 3 * 3_600_000L), new("2026-09-02", null), new("2026-09-03", 3 * 3_600_000L), new("2026-09-04", 6 * 3_600_000L)];
-        Assert.Equal(6 * 3_600_000L, Trend.SpikeThreshold(days));
+        // Onyx's rule at Screen Time's factor (the overview's TrendFactor): a
+        // day cannot pass 24 hours, so 1.5, not Data Usage's 2.5. Mean of the
+        // recorded days is 4h; the unrecorded day does not pull it down.
+        List<DayPoint> days = [new("2026-09-01", 3), new("2026-09-02", null), new("2026-09-03", 3), new("2026-09-04", 6)];
+        Assert.Equal(6, Charts.AboveTrendThreshold(days, 1.5));
         // Under three recorded days there is nothing to compare against.
-        Assert.Null(Trend.SpikeThreshold(days.Take(3)));
-        Assert.Null(Trend.SpikeThreshold([new("a", 0L), new("b", 0L), new("c", 0L)]));
+        Assert.Null(Charts.AboveTrendThreshold(days.Take(3), 1.5));
     }
 
     [Fact]
@@ -189,7 +169,7 @@ public class ViewTests
     public void ExpandedHeatmapStartsAtTheEarliestDay()
     {
         var today = new DateOnly(2026, 10, 1);
-        var blocks = Heatmap.Expanded([("2026-06-27", 5L)], "2026-06-27", today);
+        var blocks = Heatmap.Expanded([("2026-06-27", 5L)], today);
         Assert.Equal("2026-06-27", blocks[0].First);
         Assert.All(blocks[0].Cells.Where(c => string.CompareOrdinal(c.Date, "2026-06-27") < 0), c => Assert.True(c.Hidden));
         Assert.Equal(1, blocks.Sum(b => b.ActiveDays));

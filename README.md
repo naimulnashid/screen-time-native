@@ -10,7 +10,7 @@ and a Windows reset would erase one if it did. This app records the
 foreground window every two seconds into a database on another drive, so the
 history survives.
 
-Built with WinUI 3 on .NET 10. A native port of the laptop side of the
+Built with WinUI 3 on .NET 10, on the Onyx design system. A native port of the laptop side of the
 [Screen Time Dashboard](https://github.com/naimulnashid/screen-time-tracker)
 web app, sharing its design and its rules but no code. Local only: no server,
 no account, and no network calls unless you connect Android phones through
@@ -24,13 +24,15 @@ and for how long, nothing more.
 - **Overview**: today (or the latest day), the daily average over days with
   data, and the total over all history; the daily trend, with a point on each
   day well above trend; a six-month activity heat map (Expand for the full
-  history); the top apps by day and the most opened by day; the shape of the
-  day by hour; and **where the time went** - active, locked, unattributed,
+  history); the average day by day of week and by month (averages over
+  recorded days, never totals); the top apps by day and the most opened by
+  day; the shape of the day by hour; and **where the time went** - active, locked, unattributed,
   asleep.
 - **By App**: the top apps by time and by opens, and every app with its time,
   opens and days, as a table or a grid of cards. Hide an app from this page,
   or merge one app into another. Apps with a minute or more open a detail
-  page: time and opens per day and per hour, the typical and the longest
+  page: time and opens per day and per hour, its average day by day of week
+  and by month, the typical and the longest
   session, every recorded path merged into the app, and the apps you merged
   into it.
 - **Sync Status**: whether the sampler is recording right now, the run
@@ -44,8 +46,8 @@ and for how long, nothing more.
   the phone's own history reaches. A phone's headline is screen-on time, not
   the sum of its apps, which cover only about three quarters of it.
 
-Every page covers all history. The day-by-day charts each carry their own
-range menu (7d / 30d / 90d / All), opening on 30 days.
+Every page covers all history. The day-by-day charts and By day of week
+each carry their own range menu (7d / 30d / 90d / All), opening on 30 days.
 
 An **open** is a visit, not a focus event: alt-tabbing away and straight back
 is one open, and leaving for another app and returning is two.
@@ -58,11 +60,11 @@ you have added, for the demo's own apps only, and a fresh install shows each
 app's colour swatch until you add some. Each image follows your GitHub theme.
 
 <details open>
-<summary><b>Overview</b> - today, trend, activity, top and most opened apps by day, shape of the day, where the time went</summary>
+<summary><b>Overview</b> - today, trend, activity, by day of week and by month, top and most opened apps by day, shape of the day, where the time went</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-light.webp">
-  <img src="docs/screenshots/overview.webp" alt="The overview, top to bottom: today, the daily average and the all-history total; the daily trend; a six-month activity heat map; top apps by day and most opened by day as stacked areas with logos in their legends and a 30-day range menu; active time by hour of day; and where the time went as a donut of active, locked, unattributed and asleep time beside a legend">
+  <img src="docs/screenshots/overview.webp" alt="The overview, top to bottom: today, the daily average and the all-history total; the daily trend; a six-month activity heat map; the average day by day of week and by month, side by side; top apps by day and most opened by day as stacked areas with logos in their legends and a 30-day range menu; active time by hour of day; and where the time went as a donut of active, locked, unattributed and asleep time beside a legend">
 </picture>
 
 </details>
@@ -88,11 +90,11 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 </details>
 
 <details>
-<summary><b>App detail</b> - time and opens per day (with a range) and per hour, sessions, merged paths</summary>
+<summary><b>App detail</b> - time and opens per day (with a range), by day of week and by month, per hour, sessions, merged paths</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-detail-light.webp">
-  <img src="docs/screenshots/app-detail.webp" alt="VS Code's page: total time, opens, typical and longest session; time and opens per day with a 30-day range menu; time and opens by hour of day; and the recorded path the app resolved from">
+  <img src="docs/screenshots/app-detail.webp" alt="VS Code's page: total time, opens, typical and longest session; time and opens per day with a 30-day range menu; its average day by day of week and by month; time and opens by hour of day; and the recorded path the app resolved from">
 </picture>
 
 </details>
@@ -112,7 +114,7 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-overview-light.webp">
-  <img src="docs/screenshots/phone-overview.webp" alt="A phone's overview in Android green, with the device sidebar listing the laptop and the phone: today, the daily average and the all-history total of screen-on time; unlocks today, per day and in all; the daily trend; the activity heat map; top apps and most opened by day, with the launcher left out of opens; screen-on by hour of day; and a donut of time in an app against unaccounted screen-on time">
+  <img src="docs/screenshots/phone-overview.webp" alt="A phone's overview in Android green, with the device sidebar listing the laptop and the phone: today, the daily average and the all-history total of screen-on time; unlocks today, per day and in all; the daily trend; the activity heat map; by day of week and by month; top apps and most opened by day, with the launcher left out of opens; screen-on by hour of day; and a donut of time in an app against unaccounted screen-on time">
 </picture>
 
 </details>
@@ -144,7 +146,7 @@ powershell -ExecutionPolicy Bypass -File .\Install.ps1
 In a clone:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 ```
 
 Either way it installs a self-contained build to `%LOCALAPPDATA%\Programs\Screen Time`,
@@ -236,7 +238,7 @@ dotnet run --project src\ScreenTime.Cli -- status          # is the sampler reco
 dotnet run --project src\ScreenTime.Cli -- stats --days 7  # totals and top apps
 dotnet run --project src\ScreenTime.Cli -- sample --out $env:TEMP\st --seconds 30   # a test run beside the real one
 dotnet run --project src\ScreenTime.Cli -- demo-data demo-data --logos <your data folder>\logos   # an invented history
-& tools\Capture-Views.ps1 -Views 'overview=overview,0' -FullPage 1440
+& scripts\Capture-Views.ps1 -Views 'overview=overview,0' -FullPage 1440
 ```
 
 The README's images are those captures (PNGs in the git-ignored

@@ -1,4 +1,4 @@
-using ScreenTime.App.Charts;
+using ScreenTime.App.Charting;
 using ScreenTime.App.Controls;
 using ScreenTime.App.Theme;
 using ScreenTime.Core.Query;
@@ -27,6 +27,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     private long _rows;
     private int _timeRange = Scope.DefaultChartDays;
     private int _opensRange = Scope.DefaultChartDays;
+    private int _rhythmRange = Scope.DefaultChartDays;
 
     public void Load()
     {
@@ -76,18 +77,16 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         page.Children.Add(cards);
 
         // ---- Daily trend
-        var recorded = data.Daily.Where(d => d.Ms is not null).ToList();
-        var heaviest = Stack.PeakOf(recorded, d => d.Ms ?? 0);
-        var spikes = Trend.SpikeThreshold(data.Daily) is { } over ? recorded.Count(d => d.Ms > over) : 0;
-        page.Children.Add(Ui.Panel("Daily trend",
-            $"Active time per day across {days} with data{(spikes > 0 ? $" · {spikes} day{(spikes == 1 ? "" : "s")} well above trend" : "")}. Asleep time is deliberately not drawn.",
-            heaviest is null ? null : Parts.Callout("Heaviest day", Format.DayShort(heaviest.Date), Format.Duration(heaviest.Ms ?? 0)),
-            data.Daily.Count > 1 ? new TrendChart(data.Daily) : Parts.Note("One day of data so far. The trend appears once the sampler has run across more than one day.")));
+        page.Children.Add(TrendPanel(data.Daily, d => $"Active time per day across {days} with data{d}. Asleep time is deliberately not drawn.",
+            "One day of data so far. The trend appears once the sampler has run across more than one day."));
 
         // ---- Activity
         page.Children.Add(Ui.Panel("Activity",
             "Active time per day. Outlined days were never recorded - before the sampler existed, or while it was not running - which is not the same as a quiet day.",
             null, ActivityBody()));
+
+        // ---- By day of week, by month: after the heat map, as on the web
+        page.Children.Add(RhythmFor(data, "Average active time per day"));
 
         // ---- The two stacks, each ranked by its own measure, each with its own range.
         page.Children.Add(StackCard(data.TimeByApp, _timeRange, d => _timeRange = d, Measure.Time, "Top apps by day", "Active time per day, top 8 apps stacked; everything else grouped as Other."));
@@ -145,17 +144,13 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         }
 
         var perDay = screen ? "Screen-on per day" : "Time in apps per day";
-        var recorded = data.Daily.Where(d => d.Ms is not null).ToList();
-        var heaviest = Stack.PeakOf(recorded, d => d.Ms ?? 0);
-        var spikes = Trend.SpikeThreshold(data.Daily) is { } over ? recorded.Count(d => d.Ms > over) : 0;
-        page.Children.Add(Ui.Panel("Daily trend",
-            $"{perDay} across {days} with data{(spikes > 0 ? $" · {spikes} day{(spikes == 1 ? "" : "s")} well above trend" : "")}.",
-            heaviest is null ? null : Parts.Callout("Heaviest day", Format.DayShort(heaviest.Date), Format.Duration(heaviest.Ms ?? 0)),
-            data.Daily.Count > 1 ? new TrendChart(data.Daily) : Parts.Note("One day of data so far.")));
+        page.Children.Add(TrendPanel(data.Daily, d => $"{perDay} across {days} with data{d}.", "One day of data so far."));
 
         page.Children.Add(Ui.Panel("Activity",
             $"{perDay}. Outlined days were never recorded - before the phone first synced, or evicted before it did - which is not the same as a quiet day.",
             null, ActivityBody()));
+
+        page.Children.Add(RhythmFor(data, screen ? "Average screen-on time per day" : "Average time in apps per day"));
 
         page.Children.Add(StackCard(data.TimeByApp, _timeRange, d => _timeRange = d, Measure.Time, "Top apps by day",
             screen
@@ -188,7 +183,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     {
         var inApp = Math.Min(phone.InApps, screenOn);
         long[] values = [inApp, phone.Unaccounted];
-        Brush[] fills = [Palette.AccentBrush, Palette.UnknownBrush];
+        Brush[] fills = [OnyxTheme.AccentBrush, AppTheme.UnknownBrush];
         (string Label, string Hint)[] text =
         [
             ("In an app", "An app was in front, by the phone's own app sessions."),
@@ -199,8 +194,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var split = new Grid { ColumnSpacing = 40 };
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        split.Children.Add(new DonutChart(values.Select((v, i) => new DonutSlice(text[i].Label, v, fills[i])).ToList(), screenOn, "screen on")
-        { VerticalAlignment = VerticalAlignment.Center });
+        split.Children.Add(Donut(values, [.. text.Select(t => t.Label)], fills, Format.Duration(screenOn), "screen on"));
 
         var legend = new Grid { ColumnSpacing = 19, VerticalAlignment = VerticalAlignment.Center };
         legend.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -212,22 +206,22 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             var name = new Grid { ColumnSpacing = 11, Margin = new Thickness(0, 8, 0, 8) };
             name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             name.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            name.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = fills[i], BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) });
+            name.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = fills[i], BorderBrush = OnyxTheme.BorderBrush, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) });
             var words = new StackPanel();
-            words.Children.Add(Ui.Text(text[i].Label, 15.5, 500));
-            words.Children.Add(Ui.Text(text[i].Hint, 13, 400, Palette.TextFaintBrush, wrap: true));
+            words.Children.Add(Ui.Text(text[i].Label, TextStyle.Small, 500));
+            words.Children.Add(Ui.Text(text[i].Hint, TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
             Grid.SetColumn(words, 1);
             name.Children.Add(words);
             Grid.SetRow(name, i);
             legend.Children.Add(name);
 
-            var time = Ui.Text(Format.Duration(values[i]), 15.5, 600, numeric: true);
+            var time = Ui.Text(Format.Duration(values[i]), TextStyle.Small, 600, numeric: true);
             time.VerticalAlignment = VerticalAlignment.Center;
             time.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetRow(time, i);
             Grid.SetColumn(time, 1);
             legend.Children.Add(time);
-            var pct = Ui.Text(Format.Percent((double)values[i] / total * 100), 15.5, 400, Palette.TextMutedBrush, numeric: true);
+            var pct = Ui.Text(Format.Percent((double)values[i] / total * 100), TextStyle.Body, 400, OnyxTheme.TextDimBrush, numeric: true);
             pct.VerticalAlignment = VerticalAlignment.Center;
             pct.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetRow(pct, i);
@@ -266,7 +260,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         if (stack.Points.Count < 2)
             return Ui.Panel(title, sub, menu, Parts.Note(stack.Points.Count == 1 ? "One day of data in this range." : "Nothing recorded in this range."));
         var body = new Microsoft.UI.Xaml.Controls.StackPanel();
-        body.Children.Add(new StackedAreaChart(stack, measure, ctx.State.Colors));
+        body.Children.Add(AppCharts.Stack(stack, measure, ctx.State.Colors));
         body.Children.Add(AppIconView.Legend(stack.Names, ctx.State.Colors, ctx.State.Icons));
         if (note is not null)
         {
@@ -277,16 +271,56 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         return Ui.Panel(title, sub, menu, body);
     }
 
+    /// <summary>
+    /// Daily trend: Onyx's TrendChart, one continuous line, a dot on each day
+    /// above 1.5 times the mean of recorded days. A day cannot pass 24 hours,
+    /// so Screen Time's factor is lower than Data Usage's (rulebook:
+    /// components, "Charts"). <paramref name="sub"/> takes the "· n days well
+    /// above trend" part.
+    /// </summary>
+    public const double TrendFactor = 1.5;
+
+    private static Border TrendPanel(IReadOnlyList<DailyPoint> daily, Func<string, string> sub, string oneDay)
+    {
+        var (days, unit) = AppCharts.DayPoints(daily);
+        var threshold = Charts.AboveTrendThreshold(days, TrendFactor);
+        var spikes = days.Count(d => Charts.IsAboveTrend(d.Value, threshold));
+        var heaviest = Stack.PeakOf(daily.Where(d => d.Ms is not null), d => d.Ms ?? 0);
+        return Ui.Panel("Daily trend",
+            sub(spikes > 0 ? $" · {spikes} {(spikes == 1 ? "day" : "days")} well above trend" : ""),
+            heaviest is null ? null : Parts.Callout("Heaviest day", Format.DayShort(heaviest.Date), Format.Duration(heaviest.Ms ?? 0)),
+            daily.Count > 1 ? new TrendChart(days, unit.Full, Format.DayLong, unit.Tick, Format.DayShort, TrendFactor) : Parts.Note(oneDay));
+    }
+
+    private UIElement RhythmFor(OverviewData data, string sub) =>
+        Parts.Rhythm(data.Daily, data.LatestDate!, _rhythmRange, d =>
+        {
+            _rhythmRange = d;
+            ctx.Redraw();
+        }, sub);
+
+    /// <summary>The heat map's summary: "212h across 142 active days in the last 6 months".</summary>
+    public static string HeatSummary(long totalMs, int activeDays, string span) =>
+        $"{Format.Duration(totalMs)} across {Format.Count(activeDays)} active {(activeDays == 1 ? "day" : "days")}{span}";
+
+    /// <summary>Kinds of time as Onyx's donut: each in its own shade, all shown.</summary>
+    private static DonutChart Donut(long[] values, IReadOnlyList<string> names, Brush[] fills, string total, string caption)
+    {
+        var items = values.Select((v, i) => new DonutItem(names[i], names[i], v, AppTheme.Hex(((SolidColorBrush)fills[i]).Color), HasPage: false)).ToList();
+        var (slices, _, _) = Core.View.Donut.Slices(items, AppTheme.Hex(OnyxTheme.SeriesOtherColor), max: items.Count);
+        return new DonutChart(slices, total, caption, v => Format.Duration((long)v)) { VerticalAlignment = VerticalAlignment.Center };
+    }
+
     private Microsoft.UI.Xaml.Controls.StackPanel ActivityBody()
     {
         var block = Heatmap.Recent(_heat);
         var body = new Microsoft.UI.Xaml.Controls.StackPanel();
-        body.Children.Add(new HeatmapView(block, block.Peak));
+        body.Children.Add(new HeatmapView(block, block.Peak, ms => Format.Duration(ms), Format.DayLong));
         // Always offered: a control that appears only once the history is long
         // enough is one nobody finds.
-        var expand = Ui.Chip("Expand", false, 14);
+        var expand = Ui.Chip("Expand", false, small: true);
         expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity));
-        body.Children.Add(HeatmapView.Legend(block.Total, block.ActiveDays, "in the last 6 months", expand));
+        body.Children.Add(HeatmapView.Legend(HeatSummary(block.Total, block.ActiveDays, " in the last 6 months"), expand));
         return body;
     }
 
@@ -295,7 +329,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     {
         var busiest = Stack.PeakOf(hours, x => x.Value);
         var callout = busiest is null ? null : Parts.Callout("Busiest hour", Format.HourOfDay(busiest.Hour), Axis.Value(busiest.Value, measure));
-        return Ui.Panel(title, sub, callout, BarChart.Hourly(hours, measure));
+        return Ui.Panel(title, sub, callout, AppCharts.Hourly(hours, measure));
     }
 
     private static readonly (string Label, string Hint)[] KindText =
@@ -316,15 +350,13 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     private static Microsoft.UI.Xaml.Controls.StackPanel KindsBody(KindTotals k)
     {
         long[] values = [k.Active, k.Locked, k.Unknown, k.Gap];
-        Brush[] fills = [Palette.AccentBrush, Palette.LockedBrush, Palette.UnknownBrush, Palette.AsleepBrush];
+        Brush[] fills = [OnyxTheme.AccentBrush, AppTheme.LockedBrush, AppTheme.UnknownBrush, AppTheme.AsleepBrush];
         var total = Math.Max(1, values.Sum());
 
         var split = new Grid { ColumnSpacing = 40 };
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        split.Children.Add(new DonutChart(
-            values.Select((v, i) => new DonutSlice(KindText[i].Label, v, fills[i])).ToList(), k.Active, "active")
-        { VerticalAlignment = VerticalAlignment.Center });
+        split.Children.Add(Donut(values, [.. KindText.Select(t => t.Label)], fills, Format.Duration(k.Active), "active"));
 
         var legend = new Grid { ColumnSpacing = 19, VerticalAlignment = VerticalAlignment.Center };
         legend.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -336,22 +368,22 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             var name = new Grid { ColumnSpacing = 11, Margin = new Thickness(0, 8, 0, 8) };
             name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             name.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            name.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = fills[i], BorderBrush = Palette.BorderBrush, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) });
+            name.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = fills[i], BorderBrush = OnyxTheme.BorderBrush, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) });
             var words = new Microsoft.UI.Xaml.Controls.StackPanel();
-            words.Children.Add(Ui.Text(KindText[i].Label, 15.5, 500));
-            words.Children.Add(Ui.Text(KindText[i].Hint, 13, 400, Palette.TextFaintBrush, wrap: true));
+            words.Children.Add(Ui.Text(KindText[i].Label, TextStyle.Small, 500));
+            words.Children.Add(Ui.Text(KindText[i].Hint, TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
             Grid.SetColumn(words, 1);
             name.Children.Add(words);
             Grid.SetRow(name, i);
             legend.Children.Add(name);
 
-            var time = Ui.Text(Format.Duration(values[i]), 15.5, 600, numeric: true);
+            var time = Ui.Text(Format.Duration(values[i]), TextStyle.Small, 600, numeric: true);
             time.VerticalAlignment = VerticalAlignment.Center;
             time.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetRow(time, i);
             Grid.SetColumn(time, 1);
             legend.Children.Add(time);
-            var pct = Ui.Text(Format.Percent((double)values[i] / total * 100), 15.5, 400, Palette.TextMutedBrush, numeric: true);
+            var pct = Ui.Text(Format.Percent((double)values[i] / total * 100), TextStyle.Body, 400, OnyxTheme.TextDimBrush, numeric: true);
             pct.VerticalAlignment = VerticalAlignment.Center;
             pct.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetRow(pct, i);
@@ -365,7 +397,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         body.Children.Add(split);
         if (k.UnknownShare >= 10)
         {
-            var warn = Ui.Text($"{Format.Percent(k.UnknownShare)} of tracked time is unattributed - the sampler saw no foreground window and declined to guess. A large or growing share means it is not seeing the desktop properly, not that the machine was idle.", 15, 400, Palette.WarnBrush, wrap: true);
+            var warn = Ui.Text($"{Format.Percent(k.UnknownShare)} of tracked time is unattributed - the sampler saw no foreground window and declined to guess. A large or growing share means it is not seeing the desktop properly, not that the machine was idle.", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
             warn.Margin = new Thickness(0, 16, 0, 0);
             body.Children.Add(warn);
         }

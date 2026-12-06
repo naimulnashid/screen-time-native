@@ -16,7 +16,7 @@
      the program folder as its uninstall command - so it can be removed
      without this repo.
   4. Points the app at its data folder (-DataDir), unless one is already set.
-  5. Registers the sampler's sign-in task (tools\Register-Tasks.ps1) and
+  5. Registers the sampler's sign-in task (scripts\Register-Tasks.ps1) and
      starts it, so recording begins now rather than at the next sign-in.
 
   Re-running updates the installed copy and re-registers the task. After a
@@ -27,9 +27,9 @@
   as ANSI.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\Install.ps1 -Uninstall
+  powershell -ExecutionPolicy Bypass -File scripts\Install.ps1 -Uninstall
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\Install.ps1    # inside an extracted release zip
 #>

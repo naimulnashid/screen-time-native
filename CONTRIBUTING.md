@@ -32,7 +32,7 @@ for a couple of seconds into a throwaway folder.
   `demo-data/` and the `screenshots/` folder.
 - **Screenshots come from the demo data only.** Make it with
   `dotnet run --project src\ScreenTime.Cli -- demo-data demo-data` and capture
-  with `tools\Capture-Views.ps1`, rather than photographing your own history.
+  with `scripts\Capture-Views.ps1`, rather than photographing your own history.
 - **Nothing runs elevated.** If a change seems to need Administrator, it is a
   design change: open an issue first.
 - **No new dependencies without a reason.** The app is meant to build years

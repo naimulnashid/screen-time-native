@@ -42,22 +42,22 @@ public static class AppActions
     {
         if (ctx.Window.Content?.XamlRoot is not { } root) return;
         var stack = new StackPanel { Width = 320, Spacing = 8 };
-        stack.Children.Add(Ui.Text("Name", 13.5, 600, Palette.TextMutedBrush));
-        var box = new TextBox { Text = name, MaxLength = Renames.MaxLength, FontFamily = Fonts.Sans, FontSize = 15, PlaceholderText = baseName, SelectionHighlightColor = Palette.AccentBrush };
+        stack.Children.Add(Ui.Text("Name", TextStyle.Caption, 600, OnyxTheme.TextDimBrush));
+        var box = new TextBox { Text = name, MaxLength = Renames.MaxLength, FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small), PlaceholderText = baseName, SelectionHighlightColor = OnyxTheme.AccentBrush };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Display name");
         stack.Children.Add(box);
-        if (name != baseName) stack.Children.Add(Ui.Text($"Originally \"{baseName}\". Clear the box to restore it.", 13, 400, Palette.TextFaintBrush, wrap: true));
+        if (name != baseName) stack.Children.Add(Ui.Text($"Originally \"{baseName}\". Clear the box to restore it.", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
 
         // ---- Colour: the stored hex (override included), on Windows' own
         // picker, whose hex box is where a brand's exact code is typed.
         var original = AppColors.Of(ctx.State.Colors, name).ToLowerInvariant();
         var custom = ctx.State.ColorOverrides.ContainsKey(key);
-        var label = Ui.Text("Chart colour", 13.5, 600, Palette.TextMutedBrush);
+        var label = Ui.Text("Chart colour", TextStyle.Caption, 600, OnyxTheme.TextDimBrush);
         label.Margin = new Thickness(0, 10, 0, 0);
         stack.Children.Add(label);
         var picker = new ColorPicker
         {
-            Color = Palette.HexOrOther(original),
+            Color = AppTheme.HexOrOther(original),
             IsAlphaEnabled = false,
             IsColorChannelTextInputVisible = false,
             IsHexInputVisible = true,
@@ -72,7 +72,7 @@ public static class AppActions
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, $"Colour for {name}");
         stack.Children.Add(picker);
-        var error = Ui.Text("", 13, 500, Palette.WarnBrush, wrap: true);
+        var error = Ui.Text("", TextStyle.Caption, 500, OnyxTheme.DangerBrush, wrap: true);
         error.Visibility = Visibility.Collapsed;
         stack.Children.Add(error);
 
@@ -86,7 +86,7 @@ public static class AppActions
             SecondaryButtonText = custom ? "Default colour" : "",
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = root,
-            RequestedTheme = Palette.IsLight ? ElementTheme.Light : ElementTheme.Dark,
+            RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark,
         };
         Ui.Accented(dialog);
         var saved = false;
@@ -201,18 +201,18 @@ public static class AppActions
     {
         var button = new Button
         {
-            Content = new FontIcon { Glyph = "", FontSize = size, Foreground = Palette.TextFaintBrush },
+            Content = new FontIcon { Glyph = "", FontSize = size, Foreground = OnyxTheme.TextFaintBrush },
             Padding = new Thickness(5),
             MinWidth = 0,
             MinHeight = 0,
-            Background = Palette.TransparentBrush,
+            Background = OnyxTheme.TransparentBrush,
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
             Opacity = alwaysVisible ? 1 : 0,
             OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) },
         };
-        button.Resources["ButtonBackgroundPointerOver"] = Palette.SurfaceHoverBrush;
-        button.Resources["ButtonBackgroundPressed"] = Palette.SurfaceHoverBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
         ToolTipService.SetToolTip(button, Ui.TipContent(name != baseName ? $"Rename, recolour or set a logo (originally {baseName})" : "Rename, recolour or set a logo"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"More for {name}");
         // Reachable by keyboard even while invisible.
@@ -268,7 +268,7 @@ public static class AppActions
     private static Flyout MergeFlyout(PageContext ctx, string key, string name, IReadOnlyList<(string Key, string Name)> others)
     {
         var stack = new StackPanel { Width = 300, Spacing = 10 };
-        stack.Children.Add(Ui.Text($"Count {name} as part of", 14, 600, wrap: true));
+        stack.Children.Add(Ui.Text($"Count {name} as part of", TextStyle.Small, 600, wrap: true));
         // A list in the flyout, not a ComboBox: a ComboBox's drop-down is a
         // popup opened from this flyout's popup, and scrolling it with a long
         // list hung the UI thread at full CPU (measured on 162 apps, 0.2.1).
@@ -276,27 +276,27 @@ public static class AppActions
         {
             SelectionMode = ListViewSelectionMode.Single,
             MaxHeight = 280,
-            FontFamily = Fonts.Sans,
-            BorderBrush = Palette.BorderBrush,
+            FontFamily = OnyxFonts.Sans,
+            BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(0, 4, 0, 4),
         };
-        box.Resources["ListViewItemBackgroundPointerOver"] = Palette.MenuHoverBrush;
-        box.Resources["ListViewItemBackgroundPressed"] = Palette.MenuPressedBrush;
-        box.Resources["ListViewItemBackgroundSelected"] = Palette.AccentDimBrush;
-        box.Resources["ListViewItemBackgroundSelectedPointerOver"] = Palette.AccentDimBrush;
-        box.Resources["ListViewItemBackgroundSelectedPressed"] = Palette.AccentDimBrush;
+        box.Resources["ListViewItemBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        box.Resources["ListViewItemBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+        box.Resources["ListViewItemBackgroundSelected"] = OnyxTheme.AccentDimBrush;
+        box.Resources["ListViewItemBackgroundSelectedPointerOver"] = OnyxTheme.AccentDimBrush;
+        box.Resources["ListViewItemBackgroundSelectedPressed"] = OnyxTheme.AccentDimBrush;
         foreach (var state in new[] { "", "PointerOver", "Pressed" })
-            box.Resources[$"ListViewItemSelectionIndicator{state}Brush"] = Palette.AccentBrush;
+            box.Resources[$"ListViewItemSelectionIndicator{state}Brush"] = OnyxTheme.AccentBrush;
         foreach (var o in others) box.Items.Add(o.Name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, $"App to merge {name} into");
         stack.Children.Add(box);
-        stack.Children.Add(Ui.Text("Its time and opens are then shown as that app's on every page. Separate it again from that app's Merged apps.", 12.5, 400, Palette.TextFaintBrush, wrap: true));
-        var error = Ui.Text("", 13, 500, Palette.WarnBrush, wrap: true);
+        stack.Children.Add(Ui.Text("Its time and opens are then shown as that app's on every page. Separate it again from that app's Merged apps.", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
+        var error = Ui.Text("", TextStyle.Caption, 500, OnyxTheme.DangerBrush, wrap: true);
         error.Visibility = Visibility.Collapsed;
         stack.Children.Add(error);
-        var go = Ui.Button("Merge", primary: true, fontSize: 14, padding: new Thickness(16, 7, 16, 7));
+        var go = Ui.Button("Merge", primary: true, padding: new Thickness(16, 7, 16, 7));
         go.HorizontalAlignment = HorizontalAlignment.Right;
         go.IsEnabled = false;
         box.SelectionChanged += (_, _) => go.IsEnabled = box.SelectedIndex >= 0;
@@ -333,19 +333,19 @@ public static class AppActions
     {
         var button = new Button
         {
-            Content = new FontIcon { Glyph = "", FontSize = 14, Foreground = Palette.TextMutedBrush },
+            Content = new FontIcon { Glyph = "", FontSize = 14, Foreground = OnyxTheme.TextDimBrush },
             Padding = new Thickness(7),
             MinWidth = 0,
             MinHeight = 0,
             CornerRadius = new CornerRadius(15),
-            Background = Palette.TransparentBrush,
-            BorderBrush = Palette.BorderBrightBrush,
+            Background = OnyxTheme.TransparentBrush,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
             BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = Palette.SurfaceHoverBrush;
-        button.Resources["ButtonBorderBrushPointerOver"] = Palette.AccentBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
         ToolTipService.SetToolTip(button, Ui.TipContent($"Separate: show {name} as an app of its own again"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Separate {name}");
         button.Click += async (_, _) =>
@@ -370,11 +370,11 @@ public static class AppActions
     /// Left-aligned (as the table sets it), the Grid still sizes to its
     /// content, so a short name keeps its badges and menu beside it.
     /// </remarks>
-    public static Grid NameCell(PageContext ctx, string key, string name, string baseName, bool system, bool detailed, double size = 15.5,
+    public static Grid NameCell(PageContext ctx, string key, string name, string baseName, bool system, bool detailed,
         bool hidden = false, IReadOnlyList<(string Key, string Name)>? candidates = null)
     {
         var state = ctx.State;
-        var cell = new Grid { ColumnSpacing = 9.6, Background = Palette.TransparentBrush };
+        var cell = new Grid { ColumnSpacing = 9.6, Background = OnyxTheme.TransparentBrush };
         void Add(FrameworkElement part, GridUnitType unit = GridUnitType.Auto)
         {
             cell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, unit) });
@@ -385,18 +385,18 @@ public static class AppActions
         Add(AppIconView.Create(name, state.Colors, state.Icons, 18));
         if (detailed)
         {
-            var link = Ui.Link(name, () => ctx.Navigate(new Route(PageKind.App, key)), size, Palette.TextBrush);
+            var link = Ui.Link(name, () => ctx.Navigate(new Route(PageKind.App, key)), OnyxTheme.TextBrush, TextStyle.Body);
             Ui.SetTip(link, $"{name} - open detail");
             Add(link, GridUnitType.Star);
         }
         else
         {
-            var text = Ui.Text(name, size);
+            var text = Ui.Text(name, TextStyle.Body);
             Ui.SetTip(text, $"{name} - under a minute recorded, too little for a detail page");
             Add(text, GridUnitType.Star);
         }
-        if (system) Add(Ui.Badge("system", size: 11.2, padding: new Thickness(7, 1.5, 7, 2)));
-        if (hidden) Add(Ui.Badge("hidden", size: 11.2, padding: new Thickness(7, 1.5, 7, 2)));
+        if (system) Add(Ui.Badge("system", padding: new Thickness(7, 1.5, 7, 2)));
+        if (hidden) Add(Ui.Badge("hidden", padding: new Thickness(7, 1.5, 7, 2)));
         var menu = Menu(ctx, key, name, baseName, hidden, candidates);
         Add(menu);
         cell.PointerEntered += (_, _) => menu.Opacity = 1;

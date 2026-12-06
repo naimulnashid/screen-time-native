@@ -81,11 +81,11 @@ public static class Format
     /// <summary>1 to "1 open", 1234 to "1,234 opens".</summary>
     public static string Opens(long n) => $"{Count(n)} open{(n == 1 ? "" : "s")}";
 
-    /// <summary>"2026-08-21" to "Aug 21".</summary>
+    /// <summary>"2026-08-21" to "21 Aug": the worded date of axes, heads and tooltips, day first.</summary>
     public static string DayShort(string iso)
     {
         if (!DateOnly.TryParseExact(iso, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d)) return iso;
-        return $"{MonthNames[d.Month - 1]} {d.Day}";
+        return $"{d.Day} {MonthNames[d.Month - 1]}";
     }
 
     /// <summary>"2026-08-21" to "Thursday, 21 August 2026".</summary>
@@ -95,9 +95,9 @@ public static class Format
         return d.ToString("dddd, d MMMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
     }
 
-    /// <summary>"21 Aug 2026, 14:05" in local time.</summary>
+    /// <summary>"2026-08-21 14:05" in local time: tables and logs take ISO dates.</summary>
     public static string DateTimeLocal(string iso) =>
-        Data.Time.TryParse(iso, out var t) ? t.ToLocalTime().ToString("dd MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("en-GB")) : iso;
+        Data.Time.TryParse(iso, out var t) ? t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv) : iso;
 
     /// <summary>
     /// "12 min ago". Rounded FIRST, then compared, so 59.7 minutes does not
@@ -121,12 +121,6 @@ public static class Format
     public static string Elapsed(long? ms) =>
         ms is null ? "—" : ms < 1000 ? $"{ms} ms" : $"{(ms.Value / 1000.0).ToString("F1", Inv)} s";
 
-    /// <summary>14 to "2 PM".</summary>
-    public static string HourOfDay(int hour) => hour switch
-    {
-        0 => "12 AM",
-        12 => "12 PM",
-        < 12 => $"{hour} AM",
-        _ => $"{hour - 12} PM",
-    };
+    /// <summary>14 to "14:00": times are 24-hour everywhere (Onyx rulebook: ui, "Text" 11).</summary>
+    public static string HourOfDay(int hour) => $"{hour:00}:00";
 }

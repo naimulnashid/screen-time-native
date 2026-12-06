@@ -5,6 +5,7 @@ using ScreenTime.Core;
 using ScreenTime.Core.Collect;
 using ScreenTime.Core.Query;
 using ScreenTime.Core.Sample;
+using ScreenTime.Core.View;
 
 namespace ScreenTime.App.State;
 
@@ -53,10 +54,25 @@ public sealed class TrayProcess : IDisposable
         // "System" follows Windows while the app runs, not only at launch.
         _systemColors.ColorValuesChanged += (_, _) => ui.TryEnqueue(ApplyMenuTheme);
 
-        _tray = new TrayHost(action => ui.TryEnqueue(() => action()), _settings, OpenDashboard, SyncNow,
-            () => Toggle(s => s.AutoRefresh = !s.AutoRefresh).AutoRefresh,
-            () => Toggle(s => s.NotifyProblems = !s.NotifyProblems).NotifyProblems,
-            () => Exit(closeDashboard: true));
+        // Onyx's standard menu: its order and wording are not the app's to choose.
+        _tray = new TrayHost("ScreenTimeNative.Tray", new TrayMenuSpec(
+            AppName: "Screen Time",
+            Open: OpenDashboard,
+            Exit: () => Exit(closeDashboard: true),
+            StartsAtLogin: () => StartupRegistration.IsEnabled,
+            ToggleStartAtLogin: () =>
+            {
+                try { StartupRegistration.Set(!StartupRegistration.IsEnabled); }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException) { }
+            })
+        {
+            MainAction = ("Sync now", SyncNow),
+            Toggles =
+            [
+                TrayItem.Check("Refresh when new data lands", () => Toggle(s => s.AutoRefresh = !s.AutoRefresh), () => _settings.AutoRefresh),
+                TrayItem.Check("Notify when recording stops", () => Toggle(s => s.NotifyProblems = !s.NotifyProblems), () => _settings.NotifyProblems),
+            ],
+        }, action => ui.TryEnqueue(() => action()));
 
         // A stall can begin with no write at all, so health is also checked on a clock.
         _health = ui.CreateTimer();
@@ -171,7 +187,7 @@ public sealed class TrayProcess : IDisposable
     private void ReloadSettings()
     {
         _settings = UiSettings.Load();
-        _tray.SyncChecks(_settings);
+        _tray.SyncChecks();
         ApplyMenuTheme();
     }
 
@@ -234,6 +250,19 @@ public sealed class TrayProcess : IDisposable
         });
     }
 
+    /// <summary>
+    /// The tooltip's one line of live status under the app's name: the
+    /// latest day's time, or what has gone wrong.
+    /// </summary>
+    internal static string StatusLine((string? Date, long Ms) latest, bool samplerAlive, long failedSaves)
+    {
+        if (!samplerAlive) return "Not recording: the sampler is stopped";
+        if (failedSaves > 0) return $"Last {failedSaves} {(failedSaves == 1 ? "save" : "saves")} failed";
+        if (latest is not { Date: { } date, Ms: var ms }) return "";
+        var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
+        return $"{(date == today ? "Today" : Format.DayShort(date))} {Format.Duration(ms)}";
+    }
+
     /// <summary>The tooltip's figures and the health of collection, off the UI thread.</summary>
     private async void Read()
     {
@@ -248,7 +277,7 @@ public sealed class TrayProcess : IDisposable
                 if (queries is null || !queries.DatabaseExists) return (status, (SyncData?)null, ((string? Date, long Ms))default);
                 return (status, queries.Sync(10), queries.Latest());
             });
-            _tray.ShowStatus(latest, sampler.Alive, sync?.ConsecutiveFailures ?? 0);
+            _tray.ShowStatus(StatusLine(latest, sampler.Alive, sync?.ConsecutiveFailures ?? 0));
             // Afresh: CheckHealth may save, and must not write back a zoom or
             // theme the window has changed since.
             _settings = UiSettings.Load();

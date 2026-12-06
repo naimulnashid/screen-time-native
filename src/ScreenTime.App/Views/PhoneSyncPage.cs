@@ -20,7 +20,7 @@ namespace ScreenTime.App.Views;
 /// </remarks>
 public sealed class PhoneSyncPage(PageContext ctx) : IPage
 {
-    private const int PageSize = 25;
+    private const int PageSize = Pages.PageSize;
     private PhoneSyncData? _data;
     private int _page = 1;
 
@@ -58,7 +58,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
 
     private static Border ReachCard(PhoneSyncData data)
     {
-        var value = Ui.Text(data.ReachHours is { } h ? $"{Math.Round(h):0} hours" : "unknown", 30.4, 650, Palette.AccentBrightBrush, -0.035);
+        var value = Ui.Text(data.ReachHours is { } h ? $"{Math.Round(h):0} hours" : "unknown", TextStyle.Stat, 650, OnyxTheme.AccentBrightBrush, -0.035);
         return Parts.FigureCard("How far back Android remembers",
             value, "Measured on the phone at its last sync. Older events are gone from the phone, so it must sync well inside this; if the figure falls, sync more often.");
     }
@@ -68,7 +68,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         // The phone warns itself 48 hours before its reach runs out; this
         // page says so a day earlier than that, while there is still slack.
         var stale = data.HoursSinceSuccess is { } h && data.ReachHours is { } reach && h > Math.Max(24, reach - 72);
-        var value = Ui.Text(data.HoursSinceSuccess is { } hours ? Format.Relative(hours) : "never", 30.4, 650, stale ? Palette.WarnBrush : Palette.AccentBrightBrush, -0.035);
+        var value = Ui.Text(data.HoursSinceSuccess is { } hours ? Format.Relative(hours) : "never", TextStyle.Stat, 650, stale ? OnyxTheme.DangerBrush : OnyxTheme.AccentBrightBrush, -0.035);
         var sub = data.LastSuccess is { } ls
             ? $"Sent {Format.DateTimeLocal(ls.StartedAt)}{(ls.Source == "android-inbox" && ls.FinishedAt is { } f ? $", landed {Format.DateTimeLocal(f)}" : "")}."
             : "No upload has landed yet.";
@@ -84,8 +84,8 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(Ui.Text(label, 15, 400, Palette.TextMutedBrush));
-            var v = Ui.Text(value, 15, 500, numeric: true);
+            row.Children.Add(Ui.Text(label, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
+            var v = Ui.Text(value, TextStyle.Small, 500, numeric: true);
             Grid.SetColumn(v, 1);
             row.Children.Add(v);
             stack.Children.Add(row);
@@ -119,9 +119,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
 
     private Border RunsPanel(PhoneSyncData data)
     {
-        var first = (_page - 1) * PageSize + 1;
-        var last = Math.Min(_page * PageSize, (int)data.TotalRuns);
-        var aside = data.TotalRuns > 0 ? Ui.Text($"{first}–{last} of {data.TotalRuns}", 15, 500, Palette.TextMutedBrush, numeric: true) : null;
+        UIElement? aside = null;
 
         var table = new DataTable([
             new("Sent"), new("Status", Left: true), new("Stored"), new("Rejected"), new("Took"), new("Backup", Left: true),
@@ -129,18 +127,18 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         foreach (var r in data.Runs)
         {
             var sent = new StackPanel();
-            sent.Children.Add(Parts.MonoCell(Format.DateTimeLocal(r.StartedAt), Palette.TextBrush, 14));
+            sent.Children.Add(Parts.MonoCell(Format.DateTimeLocal(r.StartedAt), OnyxTheme.TextBrush));
             sent.Children.Add(Ui.Text(r.Source == "android-inbox"
                 ? r.FinishedAt is { } f ? $"via inbox · landed {Format.DateTimeLocal(f)}" : "via inbox"
-                : "straight to the web dashboard", 13, 400, Palette.TextFaintBrush));
+                : "straight to the web dashboard", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
             var status = Ui.Badge(r.Status, r.Status == "success" ? Ui.BadgeKind.Ok : r.Status == "failed" ? Ui.BadgeKind.Bad : Ui.BadgeKind.Plain);
             table.AddRow([
                 sent,
                 status,
-                r.Stored > 0 ? DataTable.Cell(Format.Count(r.Stored), Palette.AccentBrightBrush, 600) : DataTable.Cell("0", Palette.TextFaintBrush),
-                DataTable.Cell(Format.Count(r.Rejected), r.Rejected > 0 ? Palette.WarnBrush : Palette.TextFaintBrush),
-                DataTable.Cell(Format.Elapsed(r.DurationMs), Palette.TextMutedBrush),
-                DataTable.Cell(r.BackupStatus ?? "—", r.BackupStatus == "ok" ? Palette.GoodBrush : Palette.TextMutedBrush, size: 15),
+                r.Stored > 0 ? DataTable.Cell(Format.Count(r.Stored), OnyxTheme.AccentBrightBrush, 600) : DataTable.Cell("0", OnyxTheme.TextFaintBrush),
+                DataTable.Cell(Format.Count(r.Rejected), r.Rejected > 0 ? OnyxTheme.DangerBrush : OnyxTheme.TextFaintBrush),
+                DataTable.Cell(Format.Elapsed(r.DurationMs), OnyxTheme.TextDimBrush),
+                DataTable.Cell(r.BackupStatus ?? "—", r.BackupStatus == "ok" ? OnyxTheme.SuccessBrush : OnyxTheme.TextDimBrush),
             ]);
         }
 
@@ -148,13 +146,17 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         if (data.Runs.Count == 0) body.Children.Add(Parts.Note("No uploads recorded yet."));
         else body.Children.Add(table.Build());
 
-        var pages = Math.Max(1, (int)Math.Ceiling(data.TotalRuns / (double)PageSize));
-        if (pages > 1)
-            body.Children.Add(SyncPage.Pager(_page, pages, p =>
+        // Onyx's pager, newest first: the range sentence, Newest / Newer / Older / Oldest, a jump box.
+        if (data.TotalRuns > PageSize)
+        {
+            var pager = new Pager(_page, (int)data.TotalRuns, "uploads", PageOrder.Time, PageSize) { Margin = new Thickness(0, 18, 0, 0) };
+            pager.PageChanged += n =>
             {
-                _page = Math.Clamp(p, 1, pages);
+                _page = n;
                 ctx.Redraw();
-            }));
+            };
+            body.Children.Add(pager);
+        }
 
         var errors = data.Runs.Where(r => r.Error is not null).Take(5).ToList();
         if (errors.Count > 0)
@@ -165,11 +167,11 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
             box.Children.Add(head);
             foreach (var r in errors)
             {
-                var line = Ui.Text("", 14, 400, Palette.WarnBrush, wrap: true);
-                line.FontFamily = Fonts.Mono;
-                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.DateTimeLocal(r.StartedAt), Foreground = Palette.TextMutedBrush });
+                var line = Ui.Text("", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
+                line.FontFamily = OnyxFonts.Mono;
+                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.DateTimeLocal(r.StartedAt), Foreground = OnyxTheme.TextDimBrush });
                 line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " — " + r.Error });
-                box.Children.Add(new Border { Background = Palette.WarnDimBrush, CornerRadius = new CornerRadius(Ui.RadiusSmall), Padding = new Thickness(13, 10, 13, 10), Child = line });
+                box.Children.Add(new Border { Background = OnyxTheme.DangerDimBrush, CornerRadius = new CornerRadius(Ui.RadiusSmall), Padding = new Thickness(13, 10, 13, 10), Child = line });
             }
             body.Children.Add(box);
         }

@@ -18,7 +18,7 @@ public static class AppIconView
 {
     public static FrameworkElement Create(string name, IReadOnlyDictionary<string, string> colors, IReadOnlyDictionary<string, AppIcon> icons, double size = 18)
     {
-        var color = Palette.App(colors, name);
+        var color = AppTheme.App(colors, name);
         // Slightly smaller and rounder than a logo box, so it reads as a marker
         // rather than a missing image.
         var swatch = new Border
@@ -50,7 +50,7 @@ public static class AppIconView
             // measured dark get the light plate (see AppIcons.PlateStems).
             if (icon.Plate)
             {
-                box.Background = Palette.PlateBrush;
+                box.Background = AppTheme.PlateBrush;
                 box.Padding = new Thickness(1.5);
             }
             box.Child = new Image { Source = source, Stretch = Stretch.Uniform };
@@ -65,8 +65,8 @@ public static class AppIconView
         foreach (var name in names)
         {
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            item.Children.Add(name == "Other" ? SwatchOnly(Palette.App(colors, name), 15) : Create(name, colors, icons, 15));
-            item.Children.Add(Ui.Text(name, 15, 400, Palette.TextMutedBrush));
+            item.Children.Add(name == "Other" ? SwatchOnly(AppTheme.App(colors, name), 15) : Create(name, colors, icons, 15));
+            item.Children.Add(Ui.Text(name, TextStyle.Small, 400, OnyxTheme.TextDimBrush));
             wrap.Children.Add(item);
         }
         return wrap;
