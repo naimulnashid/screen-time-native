@@ -24,9 +24,9 @@ and for how long, nothing more.
 - **Overview**: today (or the latest day), the daily average over days with
   data, and the total over all history; the daily trend, with a point on each
   day well above trend; a six-month activity heat map (Expand for the full
-  history); the average day by day of week and by month (averages over
+  history); the shape of the day by hour; the average day by day of week and by month (averages over
   recorded days, never totals); the top apps by day and the most opened by
-  day; the shape of the day by hour; and **where the time went** - active, locked, unattributed,
+  day; and **where the time went** - active, locked, unattributed,
   asleep.
 - **By App**: the top apps by time and by opens, and every app with its time,
   opens and days, as a table or a grid of cards, with a search over every
@@ -61,11 +61,11 @@ you have added, for the demo's own apps only, and a fresh install shows each
 app's colour swatch until you add some. Each image follows your GitHub theme.
 
 <details open>
-<summary><b>Overview</b> - today, trend, activity, by day of week and by month, top and most opened apps by day, shape of the day, where the time went</summary>
+<summary><b>Overview</b> - today, trend, activity, shape of the day, by day of week and by month, top and most opened apps by day, where the time went</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-light.webp">
-  <img src="docs/screenshots/overview.webp" alt="The overview, top to bottom: today, the daily average and the all-history total; the daily trend; a six-month activity heat map; the average day by day of week and by month, side by side; top apps by day and most opened by day as stacked areas with logos in their legends and a 30-day range menu; active time by hour of day; and where the time went as a donut of active, locked, unattributed and asleep time beside a legend">
+  <img src="docs/screenshots/overview.webp" alt="The overview, top to bottom: today, the daily average and the all-history total; the daily trend; a six-month activity heat map; active time by hour of day; the average day by day of week and by month, side by side; top apps by day and most opened by day as stacked areas with logos in their legends and a 30-day range menu; and where the time went as a donut of active, locked, unattributed and asleep time beside a legend">
 </picture>
 
 </details>
@@ -91,11 +91,11 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 </details>
 
 <details>
-<summary><b>App detail</b> - daily trend and shape of the day, each as time or opens; by day of week and by month; sessions; merged paths</summary>
+<summary><b>App detail</b> - daily trend, then shape of the day, each as time or opens; by day of week and by month; sessions; merged paths</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-detail-light.webp">
-  <img src="docs/screenshots/app-detail.webp" alt="VS Code's page: total time, opens, typical and longest session; time per day with a Time and Opens switch and a 30-day range menu; its average day by day of week and by month; time by hour of day with the same switch; and the recorded path the app resolved from">
+  <img src="docs/screenshots/app-detail.webp" alt="VS Code's page: total time, opens, typical and longest session; time per day with a Time and Opens switch and a 30-day range menu; time by hour of day with the same switch; its average day by day of week and by month; and the recorded path the app resolved from">
 </picture>
 
 </details>
@@ -111,11 +111,11 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 </details>
 
 <details>
-<summary><b>A phone's Overview</b> - screen time and unlocks, trend, activity, apps by day, shape of the day, apps against screen-on</summary>
+<summary><b>A phone's Overview</b> - screen time and unlocks, trend, activity, shape of the day, apps by day, apps against screen-on</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-overview-light.webp">
-  <img src="docs/screenshots/phone-overview.webp" alt="A phone's overview in Android green, with the device sidebar listing the laptop and the phone: today, the daily average and the all-history total of screen-on time; unlocks today, per day and in all; the daily trend; the activity heat map; by day of week and by month; top apps and most opened by day, with the launcher left out of opens; screen-on by hour of day; and a donut of time in an app against unaccounted screen-on time">
+  <img src="docs/screenshots/phone-overview.webp" alt="A phone's overview in Android green, with the device sidebar listing the laptop and the phone: today, the daily average and the all-history total of screen-on time; unlocks today, per day and in all; the daily trend; the activity heat map; screen-on by hour of day; by day of week and by month; top apps and most opened by day, with the launcher left out of opens; and a donut of time in an app against unaccounted screen-on time">
 </picture>
 
 </details>

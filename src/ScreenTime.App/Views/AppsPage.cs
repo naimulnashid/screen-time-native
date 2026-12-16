@@ -38,7 +38,8 @@ public sealed class AppsPage(PageContext ctx) : IPage
     private string _query = "";
     private TextBox? _box;
     private bool _searchFocused;
-    private Border? _listHost;
+    /// <summary>Redraws the Apps list alone (Parts.Redrawable).</summary>
+    private Action? _refreshList;
 
     public void Load() => _data = ctx.State.Current!.ByApp(Scope.All);
 
@@ -94,13 +95,21 @@ public sealed class AppsPage(PageContext ctx) : IPage
         }
 
         var folded = shown.Any(a => !a.Listed);
-        var apps = new StackPanel();
-        apps.Children.Add(SearchBox(data));
-        _listHost = new Border { Child = List(data) };
-        apps.Children.Add(_listHost);
-        page.Children.Add(Ui.Panel("Apps",
-            (folded ? AppList.Rule + " " : "") + "Every app together sums to the active total: the sampler records exactly one foreground app at a time, so the apps partition the time rather than overlapping it.",
-            ViewToggle(), apps));
+        // Table | Grid redraws this card alone; a sort, a toggle under the list
+        // or a letter typed redraws the list alone. Neither re-queries.
+        page.Children.Add(Parts.Redrawable((redraw, rise) =>
+        {
+            var apps = new StackPanel();
+            apps.Children.Add(SearchBox(data));
+            apps.Children.Add(Parts.Redrawable((list, listRise) =>
+            {
+                _refreshList = list;
+                return List(data, rise && listRise);
+            }));
+            return Ui.Panel("Apps",
+                (folded ? AppList.Rule + " " : "") + "Every app together sums to the active total: the sampler records exactly one foreground app at a time, so the apps partition the time rather than overlapping it.",
+                ViewToggle(redraw), apps, rise);
+        }));
         return page;
     }
 
@@ -197,7 +206,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
             if (box.Text == _query) return;
             _query = box.Text;
             clear.Visibility = _query.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (_listHost is not null) _listHost.Child = List(data);
+            _refreshList?.Invoke();
         };
         // Esc empties the field first, then leaves it.
         box.PreviewKeyDown += (_, e) =>
@@ -237,14 +246,14 @@ public sealed class AppsPage(PageContext ctx) : IPage
     }
 
     /// <summary>Table or Grid, remembered with the app's preferences.</summary>
-    private StackPanel ViewToggle() =>
+    private StackPanel ViewToggle(Action redraw) =>
         Parts.Switch([("table", "Table", "\uE8FD", "Show apps as a table"), ("grid", "Grid", "\uF0E2", "Show apps as a grid")], ctx.State.AppsView, view =>
         {
             ctx.State.AppsView = view;
-            ctx.Redraw();
+            redraw();
         });
 
-    private StackPanel List(ByAppData data)
+    private StackPanel List(ByAppData data, bool rise)
     {
         var listed = _showHidden ? data.Apps.ToList() : data.Apps.Where(a => !a.Hidden).ToList();
         // A search looks through EVERY app, the folded tail and the hidden ones
@@ -273,7 +282,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
             body.Children.Add(Parts.Note($"No app matches “{_query.Trim()}”"));
             return body;
         }
-        body.Children.Add(ctx.State.AppsView == "grid" ? Grid(rows, candidates, rise: !searching) : Table(rows, candidates));
+        body.Children.Add(ctx.State.AppsView == "grid" ? Grid(rows, candidates, rise: rise && !searching) : Table(rows, candidates));
         // The Show all and Show hidden chips step aside while searching; they come back as they were.
         if (searching) return body;
 
@@ -287,7 +296,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
             toggle.Click += (_, _) =>
             {
                 _expanded = !_expanded;
-                ctx.Redraw();
+                _refreshList?.Invoke();
             };
             more.Children.Add(toggle);
         }
@@ -297,7 +306,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
             show.Click += (_, _) =>
             {
                 _showHidden = !_showHidden;
-                ctx.Redraw();
+                _refreshList?.Invoke();
             };
             more.Children.Add(show);
         }
@@ -322,7 +331,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
                     _sort = key;
                     _asc = key == "name";
                 }
-                ctx.Redraw();
+                _refreshList?.Invoke();
             }, SortMark: _sort == key ? (_asc ? "↑" : "↓") : null);
 
         var table = new DataTable([

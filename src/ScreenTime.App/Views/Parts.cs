@@ -5,7 +5,9 @@ using ScreenTime.App.Theme;
 using ScreenTime.Core.Query;
 using ScreenTime.Core.View;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace ScreenTime.App.Views;
@@ -106,6 +108,52 @@ public static class Parts
     public static StackPanel MeasureSwitch(Measure current, Action<Measure> changed, string chart) =>
         Switch([("time", "Time", "", $"Show {chart} as time"), ("opens", "Opens", "", $"Show {chart} as opens")],
             current == Measure.Time ? "time" : "opens", k => changed(k == "time" ? Measure.Time : Measure.Count));
+
+    /// <summary>
+    /// A card that redraws on its own. <paramref name="build"/> makes the card
+    /// from the page's loaded data, given the action that redraws it and
+    /// whether to rise; a switch or range menu inside it calls that action,
+    /// and only this card is rebuilt, without its rise or a fresh query. The
+    /// control that had the keyboard gets it back (matched by its name).
+    /// </summary>
+    /// <remarks>Until 0.7.1 these controls called <c>ctx.Redraw()</c>, which
+    /// re-queries and rebuilds the whole page, every card rising again: the
+    /// owner saw the page update for a switch that changes one chart.</remarks>
+    public static Border Redrawable(Func<Action, bool, UIElement> build)
+    {
+        var host = new Border();
+        void Redraw()
+        {
+            var focused = host.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
+            var name = focused is not null && Within(focused, host) ? AutomationProperties.GetName(focused) : null;
+            // Back the same way it came, so a click leaves no keyboard focus ring.
+            var how = focused is Control { FocusState: not FocusState.Unfocused } had ? had.FocusState : FocusState.Programmatic;
+            var card = build(Redraw, false);
+            host.Child = card;
+            if (string.IsNullOrEmpty(name) || card is not FrameworkElement fe) return;
+            fe.Loaded += (_, _) =>
+            {
+                if (Find(fe, name) is Control c) c.Focus(how);
+            };
+        }
+        host.Child = build(Redraw, true);
+        return host;
+    }
+
+    private static bool Within(DependencyObject d, DependencyObject ancestor)
+    {
+        for (var x = d; x is not null; x = VisualTreeHelper.GetParent(x))
+            if (x == ancestor) return true;
+        return false;
+    }
+
+    private static DependencyObject? Find(DependencyObject root, string name)
+    {
+        if (AutomationProperties.GetName(root) == name) return root;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (Find(VisualTreeHelper.GetChild(root, i), name) is { } hit) return hit;
+        return null;
+    }
 
     /// <summary>Controls side by side in a card's head, in the order given.</summary>
     public static StackPanel Aside(params UIElement?[] items)
@@ -311,7 +359,7 @@ public static class Parts
     /// counted back from <paramref name="latest"/>; the month card covers the
     /// last twelve months, with its busiest in the head.
     /// </summary>
-    public static Microsoft.UI.Xaml.Controls.Grid Rhythm(IReadOnlyList<DailyPoint> daily, string latest, int range, Action<int> changed, string sub)
+    public static Microsoft.UI.Xaml.Controls.Grid Rhythm(IReadOnlyList<DailyPoint> daily, string latest, int range, Action<int> changed, string sub, bool rise = true)
     {
         var from = range >= Scope.AllDays ? "" : Days.Add(latest, -(range - 1));
         static List<DayPoint> In(ChartUnit u, IEnumerable<DailyPoint> days) =>
@@ -328,8 +376,11 @@ public static class Parts
         var busiest = year.Enough && year.Busiest is { } b ? Callout("Busiest month", b.Title[..b.Title.IndexOf(' ')], Format.Duration((long)b.Average!.Value)) : null;
         var month = Ui.Panel("By month", "Average per day, last 12 months.", busiest,
             MonthChart.Create(In(yearUnit, daily), yearUnit.Full, yearUnit.Tick), rise: false);
-        Ui.Rise(weekday);
-        Ui.Rise(month, 60);
+        if (rise)
+        {
+            Ui.Rise(weekday);
+            Ui.Rise(month, 60);
+        }
 
         var grid = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 18.4 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

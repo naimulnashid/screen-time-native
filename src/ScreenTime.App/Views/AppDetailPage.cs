@@ -107,52 +107,61 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         page.Children.Add(cards);
 
         // ---- Daily trend: time or opens per day, one card with a switch
-        // (rulebook: components; it was two cards until 0.7.0), under a range
-        // counted back from the machine's newest day. The peak sits in the
-        // subtitle, beside the menu.
-        var from = _range >= Scope.AllDays ? "" : Days.Add(app.LatestDate, -(_range - 1));
-        bool In(DailyPoint d) => string.CompareOrdinal(d.Date, from) >= 0;
-        var dailyOpens = _dailyMeasure == Measure.Count;
-        var daily = (dailyOpens ? app.DailyOpens : app.Daily).Where(In).ToList();
-        UIElement None(int n) => Parts.Note(n == 1 ? "One day of data for this app in this range." : "Nothing recorded in this range.");
-        var peak = Stack.PeakOf(daily, d => d.Ms ?? 0);
-        var dailySub = dailyOpens
-            ? $"How many times {app.Name} was opened each day.{(peak is null ? "" : $" Most {Format.DayShort(peak.Date)}, {Format.Opens(peak.Ms ?? 0)}.")}"
-            : $"Time in {app.Name} per day.{(peak is null ? "" : $" Heaviest day {Format.DayShort(peak.Date)}, {Format.Duration(peak.Ms ?? 0)}.")}";
-        page.Children.Add(Ui.Panel("Daily trend", dailySub,
-            Parts.Aside(
-                Parts.MeasureSwitch(_dailyMeasure, m =>
-                {
-                    _dailyMeasure = m;
-                    ctx.Redraw();
-                }, "the daily trend"),
-                Parts.RangeBox(_range, d =>
-                {
-                    _range = d;
-                    ctx.Redraw();
-                }, "Daily trend range")),
-            daily.Count > 1 ? AppCharts.Daily(daily, _dailyMeasure) : None(daily.Count)));
+        // (rulebook: components; two cards until 0.7.0), under a range counted
+        // back from the machine's newest day. The peak sits in the subtitle,
+        // beside the menu. The switch and the menu redraw this card alone.
+        page.Children.Add(Parts.Redrawable((redraw, rise) =>
+        {
+            var from = _range >= Scope.AllDays ? "" : Days.Add(app.LatestDate, -(_range - 1));
+            bool In(DailyPoint d) => string.CompareOrdinal(d.Date, from) >= 0;
+            var opens = _dailyMeasure == Measure.Count;
+            var daily = (opens ? app.DailyOpens : app.Daily).Where(In).ToList();
+            var peak = Stack.PeakOf(daily, d => d.Ms ?? 0);
+            var sub = opens
+                ? $"How many times {app.Name} was opened each day.{(peak is null ? "" : $" Most {Format.DayShort(peak.Date)}, {Format.Opens(peak.Ms ?? 0)}.")}"
+                : $"Time in {app.Name} per day.{(peak is null ? "" : $" Heaviest day {Format.DayShort(peak.Date)}, {Format.Duration(peak.Ms ?? 0)}.")}";
+            return Ui.Panel("Daily trend", sub,
+                Parts.Aside(
+                    Parts.MeasureSwitch(_dailyMeasure, m =>
+                    {
+                        _dailyMeasure = m;
+                        redraw();
+                    }, "the daily trend"),
+                    Parts.RangeBox(_range, d =>
+                    {
+                        _range = d;
+                        redraw();
+                    }, "Daily trend range")),
+                daily.Count > 1 ? AppCharts.Daily(daily, _dailyMeasure)
+                    : Parts.Note(daily.Count == 1 ? "One day of data for this app in this range." : "Nothing recorded in this range."),
+                rise);
+        }));
 
-        // The overview's pair, for this app, after its daily charts as on the
-        // web: every day the device recorded, the app's time or 0, so the
-        // averages compare days rather than only the app's own days.
+        // ---- Shape of the day, right after the trend (the owner, 2026-12-16):
+        // time or opens by hour, the same switch.
+        page.Children.Add(Parts.Redrawable((redraw, rise) =>
+        {
+            var opens = _hourMeasure == Measure.Count;
+            return OverviewPage.HourPanel(opens ? app.HourlyOpens : app.Hourly, _hourMeasure, "Shape of the day",
+                opens ? "The hour an open began, not the hours it went on for." : "When this app is usually open.",
+                Parts.MeasureSwitch(_hourMeasure, m =>
+                {
+                    _hourMeasure = m;
+                    redraw();
+                }, "the shape of the day"),
+                rise);
+        }));
+
+        // The overview's pair, for this app: every day the device recorded,
+        // the app's time or 0, so the averages compare days rather than only
+        // the app's own days.
         var appMs = app.Daily.Where(d => d.Ms is not null).ToDictionary(d => d.Date, d => d.Ms!.Value);
         var rhythm = Days.Fill(_recorded).Select(d => new DailyPoint(d.Date, d.Ms is null ? null : appMs.GetValueOrDefault(d.Date))).ToList();
-        page.Children.Add(Parts.Rhythm(rhythm, app.LatestDate, _rhythmRange, d =>
+        page.Children.Add(Parts.Redrawable((redraw, rise) => Parts.Rhythm(rhythm, app.LatestDate, _rhythmRange, d =>
         {
             _rhythmRange = d;
-            ctx.Redraw();
-        }, $"Average time in {app.Name} per day"));
-
-        // Shape of the day: time or opens by hour, the same switch.
-        var hourOpens = _hourMeasure == Measure.Count;
-        page.Children.Add(OverviewPage.HourPanel(hourOpens ? app.HourlyOpens : app.Hourly, _hourMeasure, "Shape of the day",
-            hourOpens ? "The hour an open began, not the hours it went on for." : "When this app is usually open.",
-            Parts.MeasureSwitch(_hourMeasure, m =>
-            {
-                _hourMeasure = m;
-                ctx.Redraw();
-            }, "the shape of the day")));
+            redraw();
+        }, $"Average time in {app.Name} per day", rise)));
 
         // So a merge is never silent: a versioned WindowsApps folder folds
         // into one app, and the day a merge is wrong, this is where it shows.
