@@ -110,7 +110,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         // (rulebook: components; two cards until 0.7.0), under a range counted
         // back from the machine's newest day. The peak sits in the subtitle,
         // beside the menu. The switch and the menu redraw this card alone.
-        page.Children.Add(Parts.Redrawable((redraw, rise) =>
+        page.Children.Add(OnyxRedrawable.Of((redraw, rise) =>
         {
             var from = _range >= Scope.AllDays ? "" : Days.Add(app.LatestDate, -(_range - 1));
             bool In(DailyPoint d) => string.CompareOrdinal(d.Date, from) >= 0;
@@ -121,7 +121,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
                 ? $"How many times {app.Name} was opened each day.{(peak is null ? "" : $" Most {Format.DayShort(peak.Date)}, {Format.Opens(peak.Ms ?? 0)}.")}"
                 : $"Time in {app.Name} per day.{(peak is null ? "" : $" Heaviest day {Format.DayShort(peak.Date)}, {Format.Duration(peak.Ms ?? 0)}.")}";
             return Ui.Panel("Daily trend", sub,
-                Parts.Aside(
+                OnyxSwitch.Aside(
                     Parts.MeasureSwitch(_dailyMeasure, m =>
                     {
                         _dailyMeasure = m;
@@ -139,7 +139,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
 
         // ---- Shape of the day, right after the trend (the owner, 2026-12-16):
         // time or opens by hour, the same switch.
-        page.Children.Add(Parts.Redrawable((redraw, rise) =>
+        page.Children.Add(OnyxRedrawable.Of((redraw, rise) =>
         {
             var opens = _hourMeasure == Measure.Count;
             return OverviewPage.HourPanel(opens ? app.HourlyOpens : app.Hourly, _hourMeasure, "Shape of the day",
@@ -157,7 +157,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         // the app's own days.
         var appMs = app.Daily.Where(d => d.Ms is not null).ToDictionary(d => d.Date, d => d.Ms!.Value);
         var rhythm = Days.Fill(_recorded).Select(d => new DailyPoint(d.Date, d.Ms is null ? null : appMs.GetValueOrDefault(d.Date))).ToList();
-        page.Children.Add(Parts.Redrawable((redraw, rise) => Parts.Rhythm(rhythm, app.LatestDate, _rhythmRange, d =>
+        page.Children.Add(OnyxRedrawable.Of((redraw, rise) => Parts.Rhythm(rhythm, app.LatestDate, _rhythmRange, d =>
         {
             _rhythmRange = d;
             redraw();

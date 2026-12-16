@@ -97,11 +97,11 @@ public sealed class AppsPage(PageContext ctx) : IPage
         var folded = shown.Any(a => !a.Listed);
         // Table | Grid redraws this card alone; a sort, a toggle under the list
         // or a letter typed redraws the list alone. Neither re-queries.
-        page.Children.Add(Parts.Redrawable((redraw, rise) =>
+        page.Children.Add(OnyxRedrawable.Of((redraw, rise) =>
         {
             var apps = new StackPanel();
             apps.Children.Add(SearchBox(data));
-            apps.Children.Add(Parts.Redrawable((list, listRise) =>
+            apps.Children.Add(OnyxRedrawable.Of((list, listRise) =>
             {
                 _refreshList = list;
                 return List(data, rise && listRise);
@@ -247,7 +247,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
     /// <summary>Table or Grid, remembered with the app's preferences.</summary>
     private Border ViewToggle(Action redraw) =>
-        Parts.Switch([("table", "Table", "\uE8FD", "Show apps as a table"), ("grid", "Grid", "\uF0E2", "Show apps as a grid")], ctx.State.AppsView, view =>
+        OnyxSwitch.Of([("table", "Table", "\uE8FD", "Show apps as a table"), ("grid", "Grid", "\uF0E2", "Show apps as a grid")], ctx.State.AppsView, view =>
         {
             ctx.State.AppsView = view;
             redraw();

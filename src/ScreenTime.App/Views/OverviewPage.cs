@@ -246,7 +246,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     /// </summary>
     // Its range menu redraws this card alone, from the ranges already loaded.
     private Border StackCard(IReadOnlyDictionary<int, StackData> ranges, Func<int> days, Action<int> setDays, Measure measure, string title, string sub, string? note = null) =>
-        Parts.Redrawable((redraw, rise) => StackBody(ranges, days(), d =>
+        OnyxRedrawable.Of((redraw, rise) => StackBody(ranges, days(), d =>
         {
             setDays(d);
             redraw();
@@ -297,7 +297,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     }
 
     private Border RhythmFor(OverviewData data, string sub) =>
-        Parts.Redrawable((redraw, rise) => Parts.Rhythm(data.Daily, data.LatestDate!, _rhythmRange, d =>
+        OnyxRedrawable.Of((redraw, rise) => Parts.Rhythm(data.Daily, data.LatestDate!, _rhythmRange, d =>
         {
             _rhythmRange = d;
             redraw();
@@ -334,7 +334,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var busiest = Stack.PeakOf(hours, x => x.Value);
         var callout = busiest is null ? null : Parts.Callout("Busiest hour", Format.HourOfDay(busiest.Hour), Axis.Value(busiest.Value, measure));
         // A switch (an app page's Time | Opens) goes left of the callout.
-        return Ui.Panel(title, sub, lead is null ? callout : Parts.Aside(lead, callout), AppCharts.Hourly(hours, measure), rise);
+        return Ui.Panel(title, sub, lead is null ? callout : OnyxSwitch.Aside(lead, callout), AppCharts.Hourly(hours, measure), rise);
     }
 
     private static readonly (string Label, string Hint)[] KindText =
