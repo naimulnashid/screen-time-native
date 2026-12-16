@@ -183,4 +183,20 @@ public class ViewTests
         Assert.Equal([1, 2, 3, 4, 5, 6, null, 12], Pages.Items(4, 12));
         Assert.Equal([1], Pages.Items(1, 1));
     }
+
+    [Fact]
+    public void SearchFindsEveryNameAnAppAnswersTo()
+    {
+        // Shown name, the name before a rename, and the key or package.
+        var text = AppSearch.Text("Chat", "WhatsApp", "com.whatsapp");
+        Assert.True(AppSearch.Matches(text, AppSearch.Words("chat")));
+        Assert.True(AppSearch.Matches(text, AppSearch.Words("WHATSAPP")));
+        Assert.True(AppSearch.Matches(text, AppSearch.Words("com.wh")));
+        // Every word, in any order; case and accents ignored.
+        Assert.True(AppSearch.Matches(AppSearch.Text("Visual Studio Code", null, "exe:code"), AppSearch.Words("  code   visual ")));
+        Assert.False(AppSearch.Matches(AppSearch.Text("Visual Studio Code", null, "exe:code"), AppSearch.Words("code notepad")));
+        Assert.True(AppSearch.Matches(AppSearch.Text("Café"), AppSearch.Words("cafe")));
+        Assert.Empty(AppSearch.Words("   "));
+        Assert.Empty(AppSearch.Words(null));
+    }
 }

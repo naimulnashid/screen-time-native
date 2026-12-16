@@ -29,7 +29,8 @@ and for how long, nothing more.
   day; the shape of the day by hour; and **where the time went** - active, locked, unattributed,
   asleep.
 - **By App**: the top apps by time and by opens, and every app with its time,
-  opens and days, as a table or a grid of cards. Hide an app from this page,
+  opens and days, as a table or a grid of cards, with a search over every
+  app. Hide an app from this page,
   or merge one app into another. Apps with a minute or more open a detail
   page: time and opens per day and per hour, its average day by day of week
   and by month, the typical and the longest
@@ -80,11 +81,11 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 </details>
 
 <details>
-<summary><b>By App</b> - top apps, most opened, and every app as a table or a grid</summary>
+<summary><b>By App</b> - top apps, most opened, and every app as a table or a grid, with a search</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/by-app-light.webp">
-  <img src="docs/screenshots/by-app.webp" alt="The By App page: the eight apps with the most time and the eight opened most as bar charts, above a table of every app with its logo, time, opens and active days, and the Table and Grid switch">
+  <img src="docs/screenshots/by-app.webp" alt="The By App page: the eight apps with the most time and the eight opened most as bar charts, above a search box and a table of every app with its logo, time, opens and active days, and the Table and Grid switch">
 </picture>
 
 </details>
@@ -221,6 +222,9 @@ web dashboard's phone history in once. A phone's logos go in
 - **Merge one app into another**: **Merge into…** in its "..." menu. Its time
   and opens then count as the other app's on every page; **Separate** on that
   app's Merged apps card undoes it.
+- **Search apps** on By App finds an app by its name, its name before a
+  rename, or its key or package, folded and hidden apps included. **/** or
+  **Ctrl+F** goes to the box; **Esc** clears it, then leaves it.
 - **Table or Grid** on By App (remembered). **Backspace** on an app's page or
   on Activity goes back.
 - **Light or dark**: Settings > Theme, or follow Windows' setting.
