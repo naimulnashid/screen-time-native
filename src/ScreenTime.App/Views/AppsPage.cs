@@ -246,7 +246,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
     }
 
     /// <summary>Table or Grid, remembered with the app's preferences.</summary>
-    private StackPanel ViewToggle(Action redraw) =>
+    private Border ViewToggle(Action redraw) =>
         Parts.Switch([("table", "Table", "\uE8FD", "Show apps as a table"), ("grid", "Grid", "\uF0E2", "Show apps as a grid")], ctx.State.AppsView, view =>
         {
             ctx.State.AppsView = view;

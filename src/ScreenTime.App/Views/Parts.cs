@@ -79,33 +79,78 @@ public static class Parts
     }
 
     /// <summary>
-    /// A switch of two or three small chips with an icon each, in a card's
-    /// head: By App's Table | Grid, and a chart's Time | Opens (rulebook:
-    /// components, two measures of one item share one chart with a switch).
+    /// A segmented switch in a card's head: By App's Table | Grid, and a
+    /// chart's Time | Opens (rulebook: components, two measures of one item
+    /// share one chart with a switch). One pill outline holds the options,
+    /// a thin rule between them; the active one is named in the accent,
+    /// semibold, with no fill behind it (the owner, 2026-12-16: two separate
+    /// chips read as two independent buttons, not one toggle).
     /// </summary>
-    public static StackPanel Switch(IReadOnlyList<(string Key, string Label, string Glyph, string Name)> options, string current, Action<string> changed)
+    public static Border Switch(IReadOnlyList<(string Key, string Label, string Glyph, string Name)> options, string current, Action<string> changed)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var (key, label, glyph, name) in options)
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        for (var i = 0; i < options.Count; i++)
         {
+            var (key, label, glyph, name) = options[i];
+            if (i > 0)
+                row.Children.Add(new Border { Width = 1, Height = 18, Background = OnyxTheme.BorderBrush, VerticalAlignment = VerticalAlignment.Center });
             var active = current == key;
+            var ink = active ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextDimBrush;
+            var icon = new FontIcon { Glyph = glyph, FontSize = 13, Foreground = ink, VerticalAlignment = VerticalAlignment.Center };
+            var text = Ui.Text(label, TextStyle.Small, active ? 600 : 500, ink, selectable: false);
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 13, Foreground = active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center });
-            content.Children.Add(Ui.Text(label, TextStyle.Small, 500, active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, selectable: false));
-            var chip = Ui.Chip("", active, small: true);
-            chip.Content = content;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, name);
-            chip.Click += (_, _) =>
+            content.Children.Add(icon);
+            content.Children.Add(text);
+            var option = new Button
+            {
+                Content = content,
+                Padding = new Thickness(12, 4, 12, 4),
+                MinWidth = 0,
+                MinHeight = 0,
+                Background = OnyxTheme.TransparentBrush,
+                BorderThickness = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Pill(option);
+            foreach (var state in new[] { "PointerOver", "Pressed" })
+            {
+                option.Resources[$"ButtonBackground{state}"] = OnyxTheme.TransparentBrush;
+                option.Resources[$"ButtonBorderBrush{state}"] = OnyxTheme.TransparentBrush;
+            }
+            if (!active)
+            {
+                option.PointerEntered += (_, _) => icon.Foreground = text.Foreground = OnyxTheme.TextBrush;
+                option.PointerExited += (_, _) => icon.Foreground = text.Foreground = OnyxTheme.TextDimBrush;
+            }
+            AutomationProperties.SetName(option, name);
+            option.Click += (_, _) =>
             {
                 if (key != current) changed(key);
             };
-            row.Children.Add(chip);
+            row.Children.Add(option);
         }
-        return row;
+        var outline = new Border
+        {
+            Child = row,
+            BorderBrush = OnyxTheme.BorderStrongBrush,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Pill(outline);
+        return outline;
     }
 
+    /// <summary>
+    /// Onyx's pill radius: CSS clamps 999px to half the height, WinUI draws an
+    /// ellipse, so the radius follows the element's own height.
+    /// </summary>
+    private static void Pill(Control c) => c.SizeChanged += (_, e) => c.CornerRadius = new CornerRadius(e.NewSize.Height / 2);
+
+    private static void Pill(Border b) => b.SizeChanged += (_, e) => b.CornerRadius = new CornerRadius(e.NewSize.Height / 2);
+
     /// <summary>Time | Opens, the two measures an app's charts switch between. Time is the default.</summary>
-    public static StackPanel MeasureSwitch(Measure current, Action<Measure> changed, string chart) =>
+    public static Border MeasureSwitch(Measure current, Action<Measure> changed, string chart) =>
         Switch([("time", "Time", "", $"Show {chart} as time"), ("opens", "Opens", "", $"Show {chart} as opens")],
             current == Measure.Time ? "time" : "opens", k => changed(k == "time" ? Measure.Time : Measure.Count));
 
