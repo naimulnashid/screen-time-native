@@ -64,8 +64,14 @@ public sealed class AppsPage(PageContext ctx) : IPage
         }
         var shown = data.Apps.Where(a => !a.Hidden).ToList();
         var phone = ctx.State.Phone is not null;
-        page.Children.Add(Ui.Panel("Top apps", phone ? "Time in each app, by package." : "Grouped by resolved app, not by executable path.", null,
-            Rank(shown.Take(8).ToList(), Measure.Time)));
+        // The two rankings side by side, stacking when the page is narrow (the
+        // web's grid-2). The grid gives the gap, so the cards drop their own margin.
+        var top = Ui.Panel("Top apps", phone ? "Time in each app, by package." : "Grouped by resolved app, not by executable path.", null,
+            Rank(shown.Take(8).ToList(), Measure.Time));
+        top.Margin = new Thickness(0);
+        var rankings = Parts.Grid(460, top);
+        rankings.Margin = new Thickness(0, 0, 0, 18.4);
+        page.Children.Add(rankings);
         // Its own sort, not a slice of the list above: the top eight by time
         // are not the top eight by opens, which is the reason for a second chart.
         // A phone's home screen is passed through between apps, not opened:
@@ -82,7 +88,9 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 note.Margin = new Thickness(0, 14, 0, 0);
                 body.Children.Add(note);
             }
-            page.Children.Add(Ui.Panel("Most opened", "Ranked by how often you switched to it.", null, body));
+            var most = Ui.Panel("Most opened", "Ranked by how often you switched to it.", null, body);
+            most.Margin = new Thickness(0);
+            rankings.Children.Add(most);
         }
 
         var folded = shown.Any(a => !a.Listed);
@@ -229,28 +237,12 @@ public sealed class AppsPage(PageContext ctx) : IPage
     }
 
     /// <summary>Table or Grid, remembered with the app's preferences.</summary>
-    private StackPanel ViewToggle()
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        foreach (var (view, label, glyph) in new[] { ("table", "Table", ""), ("grid", "Grid", "") })
+    private StackPanel ViewToggle() =>
+        Parts.Switch([("table", "Table", "\uE8FD", "Show apps as a table"), ("grid", "Grid", "\uF0E2", "Show apps as a grid")], ctx.State.AppsView, view =>
         {
-            var active = ctx.State.AppsView == view;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 13, Foreground = active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center });
-            content.Children.Add(Ui.Text(label, TextStyle.Small, 500, active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, selectable: false));
-            var chip = Ui.Chip("", active, small: true);
-            chip.Content = content;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, $"Show apps as a {view}");
-            chip.Click += (_, _) =>
-            {
-                if (ctx.State.AppsView == view) return;
-                ctx.State.AppsView = view;
-                ctx.Redraw();
-            };
-            row.Children.Add(chip);
-        }
-        return row;
-    }
+            ctx.State.AppsView = view;
+            ctx.Redraw();
+        });
 
     private StackPanel List(ByAppData data)
     {

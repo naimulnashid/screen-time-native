@@ -325,11 +325,12 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     }
 
     /// <summary>Hour of day, with the busiest hour as the head's callout. Shared with the app page.</summary>
-    public static Border HourPanel(IReadOnlyList<HourPoint> hours, Measure measure, string title, string sub)
+    public static Border HourPanel(IReadOnlyList<HourPoint> hours, Measure measure, string title, string sub, UIElement? lead = null)
     {
         var busiest = Stack.PeakOf(hours, x => x.Value);
         var callout = busiest is null ? null : Parts.Callout("Busiest hour", Format.HourOfDay(busiest.Hour), Axis.Value(busiest.Value, measure));
-        return Ui.Panel(title, sub, callout, AppCharts.Hourly(hours, measure));
+        // A switch (an app page's Time | Opens) goes left of the callout.
+        return Ui.Panel(title, sub, lead is null ? callout : Parts.Aside(lead, callout), AppCharts.Hourly(hours, measure));
     }
 
     private static readonly (string Label, string Hint)[] KindText =

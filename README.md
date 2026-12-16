@@ -32,7 +32,7 @@ and for how long, nothing more.
   opens and days, as a table or a grid of cards, with a search over every
   app. Hide an app from this page,
   or merge one app into another. Apps with a minute or more open a detail
-  page: time and opens per day and per hour, its average day by day of week
+  page: time or opens per day and per hour, on one switch, its average day by day of week
   and by month, the typical and the longest
   session, every recorded path merged into the app, and the apps you merged
   into it.
@@ -81,21 +81,21 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 </details>
 
 <details>
-<summary><b>By App</b> - top apps, most opened, and every app as a table or a grid, with a search</summary>
+<summary><b>By App</b> - top apps and most opened side by side, and every app as a table or a grid, with a search</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/by-app-light.webp">
-  <img src="docs/screenshots/by-app.webp" alt="The By App page: the eight apps with the most time and the eight opened most as bar charts, above a search box and a table of every app with its logo, time, opens and active days, and the Table and Grid switch">
+  <img src="docs/screenshots/by-app.webp" alt="The By App page: the eight apps with the most time and the eight opened most as bar charts side by side, above a search box and a table of every app with its logo, time, opens and active days, and the Table and Grid switch">
 </picture>
 
 </details>
 
 <details>
-<summary><b>App detail</b> - time and opens per day (with a range), by day of week and by month, per hour, sessions, merged paths</summary>
+<summary><b>App detail</b> - daily trend and shape of the day, each as time or opens; by day of week and by month; sessions; merged paths</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-detail-light.webp">
-  <img src="docs/screenshots/app-detail.webp" alt="VS Code's page: total time, opens, typical and longest session; time and opens per day with a 30-day range menu; its average day by day of week and by month; time and opens by hour of day; and the recorded path the app resolved from">
+  <img src="docs/screenshots/app-detail.webp" alt="VS Code's page: total time, opens, typical and longest session; time per day with a Time and Opens switch and a 30-day range menu; its average day by day of week and by month; time by hour of day with the same switch; and the recorded path the app resolved from">
 </picture>
 
 </details>

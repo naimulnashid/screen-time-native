@@ -76,6 +76,50 @@ public static class Parts
         return row;
     }
 
+    /// <summary>
+    /// A switch of two or three small chips with an icon each, in a card's
+    /// head: By App's Table | Grid, and a chart's Time | Opens (rulebook:
+    /// components, two measures of one item share one chart with a switch).
+    /// </summary>
+    public static StackPanel Switch(IReadOnlyList<(string Key, string Label, string Glyph, string Name)> options, string current, Action<string> changed)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (key, label, glyph, name) in options)
+        {
+            var active = current == key;
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 13, Foreground = active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(Ui.Text(label, TextStyle.Small, 500, active ? OnyxTheme.OnAccentBrush : OnyxTheme.TextDimBrush, selectable: false));
+            var chip = Ui.Chip("", active, small: true);
+            chip.Content = content;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, name);
+            chip.Click += (_, _) =>
+            {
+                if (key != current) changed(key);
+            };
+            row.Children.Add(chip);
+        }
+        return row;
+    }
+
+    /// <summary>Time | Opens, the two measures an app's charts switch between. Time is the default.</summary>
+    public static StackPanel MeasureSwitch(Measure current, Action<Measure> changed, string chart) =>
+        Switch([("time", "Time", "", $"Show {chart} as time"), ("opens", "Opens", "", $"Show {chart} as opens")],
+            current == Measure.Time ? "time" : "opens", k => changed(k == "time" ? Measure.Time : Measure.Count));
+
+    /// <summary>Controls side by side in a card's head, in the order given.</summary>
+    public static StackPanel Aside(params UIElement?[] items)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Top };
+        foreach (var item in items)
+            if (item is FrameworkElement e)
+            {
+                e.VerticalAlignment = VerticalAlignment.Center;
+                row.Children.Add(e);
+            }
+        return row;
+    }
+
     /// <summary>The small uppercase label over a figure.</summary>
     public static TextBlock StatLabel(string text)
     {
