@@ -70,6 +70,7 @@ public static class Parts
             if (box.SelectedIndex >= 0 && Core.Query.Scope.Ranges[box.SelectedIndex] != days) changed(Core.Query.Scope.Ranges[box.SelectedIndex]);
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, label);
+        OnyxCursor.Hand(box);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top };
         row.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(box);

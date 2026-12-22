@@ -76,6 +76,7 @@ public sealed class DataTable
                 button.PointerEntered += (_, _) => caps.Foreground = OnyxTheme.TextBrush;
                 button.PointerExited += (_, _) => caps.Foreground = column.SortMark is not null ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextFaintBrush;
                 button.Click += (_, _) => sort();
+                OnyxCursor.Hand(button);
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Sort by {column.Header}");
                 headContent = button;
             }

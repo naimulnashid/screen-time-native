@@ -51,4 +51,7 @@ public interface IPage
 
     /// <summary>Puts the keyboard in the page's search box (`/` and Ctrl+F); false when the page has none.</summary>
     bool FocusSearch() => false;
+
+    /// <summary>The page's search box, which a click outside it lets go of; null when the page has none.</summary>
+    FrameworkElement? SearchField => null;
 }

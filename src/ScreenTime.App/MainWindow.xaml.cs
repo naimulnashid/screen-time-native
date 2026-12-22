@@ -23,8 +23,8 @@ namespace ScreenTime.App;
 /// has reported; a PC on its own has nothing to choose between.
 /// </summary>
 /// <remarks>
-/// The top bar is the web's: page tabs on the left; Sync now and the settings
-/// menu on the right. The range chips that sat between them went in 0.2.0:
+/// The top bar: page tabs on the left; Sync now, a divider, the theme button
+/// and the settings menu on the right. The range chips that sat between them went in 0.2.0:
 /// every page covers all history, and the by-day charts carry a range menu
 /// of their own.
 /// </remarks>
@@ -115,6 +115,7 @@ public sealed partial class MainWindow : Window
         Root.RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark;
         MenuTheme.Apply(OnyxTheme.IsLight);
         PaintCaptionButtons();
+        _themeShown?.Invoke();
         UpdateChrome();
         // A device switch rebuilds the page itself, once its data is read.
         if (!_switchingDevice) Rebuild(keepScroll: true);
@@ -274,6 +275,44 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             Navigate(back);
         };
+        // Alt+Left too, Windows' own back key (rulebook: ui, "Keyboard"). An
+        // accelerator, since it carries a modifier and so works in a field.
+        var altLeft = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Left, Modifiers = Windows.System.VirtualKeyModifiers.Menu };
+        altLeft.Invoked += (_, e) =>
+        {
+            if (_page?.Back is not { } back) return;
+            e.Handled = true;
+            Navigate(back);
+        };
+        Root.KeyboardAccelerators.Add(altLeft);
+
+        // Alt+1 to Alt+9: the sidebar's devices, top to bottom.
+        for (var i = 0; i < 9; i++)
+        {
+            var index = i;
+            var key = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Number1 + i, Modifiers = Windows.System.VirtualKeyModifiers.Menu };
+            key.Invoked += (_, e) =>
+            {
+                if (_sidebar.Visibility != Visibility.Visible || index > _state.Phones.Count) return;
+                e.Handled = true;
+                OpenDevice(index == 0 ? null : _state.Phones[index - 1].Id);
+            };
+            Root.KeyboardAccelerators.Add(key);
+        }
+
+        // A search box lets go on a click outside it (rulebook: ui, "Controls"),
+        // so "/" and Backspace work again. A click on a control moves focus
+        // there by itself; this covers text, cards and empty page.
+        Root.Children.Add(_focusSink);
+        _focusSink.LostFocus += (_, _) => _focusSink.IsTabStop = false;
+        Root.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) =>
+        {
+            if (_page?.SearchField is not { } search || !ReferenceEquals(FocusManager.GetFocusedElement(Root.XamlRoot), search)) return;
+            for (var d = e.OriginalSource as DependencyObject; d is not null; d = VisualTreeHelper.GetParent(d))
+                if (ReferenceEquals(d, search)) return;
+            _focusSink.IsTabStop = true;
+            _focusSink.Focus(FocusState.Pointer);
+        }), handledEventsToo: true);
 
         // "/" and Ctrl+F go to the page's search box, where it has one (By App).
         // "/" by the character, not the key, so it works on any layout, and
@@ -334,6 +373,15 @@ public sealed partial class MainWindow : Window
         Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
     }
 
+    /// <summary>Takes focus from a search box on an outside click; a Tab stop only for that moment.</summary>
+    private readonly Border _focusSink = new() { Width = 0, Height = 0, IsTabStop = false };
+
+    /// <summary>A device by its shortcut: nothing happens when it is the one already open.</summary>
+    private void OpenDevice(string? phoneId)
+    {
+        if (phoneId != _state.Phone?.Id) _ = ShowDeviceAsync(phoneId);
+    }
+
     private readonly TextBlock _footerLocal = Ui.Text("", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush);
 
     private Border Footer()
@@ -374,6 +422,7 @@ public sealed partial class MainWindow : Window
         };
         burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
+        OnyxCursor.Hand(burger);
         burger.Click += (_, _) =>
         {
             _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
@@ -445,6 +494,7 @@ public sealed partial class MainWindow : Window
         if (!active) button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         Ui.SetTip(button, $"{label} - {platform}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{label}, {platform}");
+        OnyxCursor.Hand(button);
         button.Click += async (_, _) => await ShowDeviceAsync(phoneId);
         return button;
     }
@@ -492,6 +542,7 @@ public sealed partial class MainWindow : Window
             tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
             tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
             var target = kind;
+            OnyxCursor.Hand(tab);
             tab.Click += (_, _) => Navigate(new Route(target));
             _tabs[kind] = tab;
             nav.Children.Add(tab);
@@ -499,7 +550,18 @@ public sealed partial class MainWindow : Window
         grid.Children.Add(nav);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        // Right to left, as the rulebook orders a top bar (ui, "Navigation" 4):
+        // settings, the theme toggle, a thin divider, the primary action.
         right.Children.Add(_sync);
+        right.Children.Add(new Border
+        {
+            Width = 1,
+            Height = 22,
+            Margin = new Thickness(4, 0, 4, 0),
+            Background = OnyxTheme.BorderStrongBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        right.Children.Add(ThemeButton());
         right.Children.Add(SettingsButton());
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
@@ -539,6 +601,7 @@ public sealed partial class MainWindow : Window
         button.PointerExited += (_, _) => { if (!_syncing) _syncText.Foreground = OnyxTheme.TextDimBrush; };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Sync now: save what the sampler has recorded");
         ToolTipService.SetToolTip(button, Ui.TipContent("Save what the sampler has recorded now, instead of at its next quarter hour, and write the backup. Everything it reads is already on this disk, so it takes a moment."));
+        OnyxCursor.Hand(button);
         button.Click += async (_, _) => await SyncNowAsync();
         return button;
     }
@@ -628,11 +691,41 @@ public sealed partial class MainWindow : Window
         _zoomTimer.Start();
     }
 
-    private Button SettingsButton()
+    /// <summary>
+    /// Dark or light in one click, no menu (rulebook: ui, "Navigation" 4). From
+    /// "Use Windows setting" a click picks the opposite of what is shown and
+    /// stops following Windows; Settings, Theme turns that back on.
+    /// </summary>
+    private Button ThemeButton()
+    {
+        var icon = new FontIcon { FontSize = 15, Foreground = OnyxTheme.TextDimBrush };
+        var button = RoundButton(icon);
+        void Show()
+        {
+            // The icon is the theme a click switches TO: a sun on dark, a moon on light.
+            icon.Glyph = OnyxTheme.IsLight ? "\uE708" : "\uE706";
+            var name = OnyxTheme.IsLight ? "Switch to dark theme" : "Switch to light theme";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+            ToolTipService.SetToolTip(button, name);
+        }
+        Show();
+        _themeShown = Show;
+        button.Click += (_, _) => SetTheme(OnyxTheme.IsLight ? "dark" : "light");
+        return button;
+    }
+
+    /// <summary>Updates the theme button after any theme change, Settings' included.</summary>
+    private Action? _themeShown;
+
+    /// <summary>
+    /// The top bar's icon button. Both have a border: the owner's choice for
+    /// AI Usage's pair (2026-12-18), kept the same here.
+    /// </summary>
+    private static Button RoundButton(FontIcon icon)
     {
         var button = new Button
         {
-            Content = new FontIcon { Glyph = "", FontSize = 15, Foreground = OnyxTheme.TextDimBrush },
+            Content = icon,
             Width = 34,
             Height = 34,
             Padding = new Thickness(0),
@@ -643,6 +736,13 @@ public sealed partial class MainWindow : Window
         };
         button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextFaintBrush;
+        OnyxCursor.Hand(button);
+        return button;
+    }
+
+    private Button SettingsButton()
+    {
+        var button = RoundButton(new FontIcon { Glyph = "\uE713", FontSize = 15, Foreground = OnyxTheme.TextDimBrush });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Settings");
         ToolTipService.SetToolTip(button, "Settings");
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
@@ -652,7 +752,7 @@ public sealed partial class MainWindow : Window
         flyout.Items.Add(device);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
-        var login = new ToggleMenuFlyoutItem { Text = "Start at login" };
+        var login = new ToggleMenuFlyoutItem { Text = "Start at login", Icon = new FontIcon { Glyph = "\uE768" } };
         login.Click += (_, _) =>
         {
             try { StartupRegistration.Set(login.IsChecked); }
@@ -660,21 +760,21 @@ public sealed partial class MainWindow : Window
             login.IsChecked = StartupRegistration.IsEnabled;
             SettingsChanged?.Invoke();
         };
-        var auto = new ToggleMenuFlyoutItem { Text = "Refresh when new data lands" };
+        var auto = new ToggleMenuFlyoutItem { Text = "Refresh when new data lands", Icon = new FontIcon { Glyph = "\uE895" } };
         auto.Click += (_, _) =>
         {
             _settings.AutoRefresh = auto.IsChecked;
             _settings.Save();
             SettingsChanged?.Invoke();
         };
-        var notify = new ToggleMenuFlyoutItem { Text = "Notify when recording stops" };
+        var notify = new ToggleMenuFlyoutItem { Text = "Notify when recording stops", Icon = new FontIcon { Glyph = "\uEA8F" } };
         notify.Click += (_, _) =>
         {
             _settings.NotifyProblems = notify.IsChecked;
             _settings.Save();
             SettingsChanged?.Invoke();
         };
-        var tray = new ToggleMenuFlyoutItem { Text = "Keep running in the tray when closed" };
+        var tray = new ToggleMenuFlyoutItem { Text = "Keep running in the tray when closed", Icon = new FontIcon { Glyph = "\uE8A7" } };
         tray.Click += (_, _) =>
         {
             _settings.CloseToTray = tray.IsChecked;
@@ -704,6 +804,31 @@ public sealed partial class MainWindow : Window
             foreach (var (item, value) in themeItems) item.IsChecked = _settings.Theme == value;
         };
         flyout.Items.Add(theme);
+
+        // Every shortcut, each doing what it says (rulebook: ui, "Keyboard").
+        // Rebuilt on every opening: the devices are the sidebar's as it is then.
+        var keys = new MenuFlyoutSubItem { Text = "Keyboard shortcuts", Icon = new FontIcon { Glyph = "\uE765" } };
+        flyout.Opening += (_, _) =>
+        {
+            keys.Items.Clear();
+            void Key(string text, string shortcut, Action run, bool enabled = true)
+            {
+                var item = new MenuFlyoutItem { Text = text, KeyboardAcceleratorTextOverride = shortcut, IsEnabled = enabled };
+                item.Click += (_, _) => run();
+                keys.Items.Add(item);
+            }
+            if (_state.Phones.Count > 0)
+            {
+                Key(_state.Device.Label, "Alt+1", () => OpenDevice(null));
+                foreach (var (phone, n) in _state.Phones.Take(8).Select((p, i) => (p, i + 2))) Key(phone.Label, $"Alt+{n}", () => OpenDevice(phone.Id));
+                keys.Items.Add(new MenuFlyoutSeparator());
+            }
+            Key("Search apps", "Ctrl+F", SearchApps);
+            Key("Back", "Alt+Left", () => { if (_page?.Back is { } to) Navigate(to); }, _page?.Back is not null);
+            Key("Refresh", "F5", () => _ = _state.ReloadAsync());
+            Ui.Menu(flyout);
+        };
+        flyout.Items.Add(keys);
         flyout.Items.Add(new MenuFlyoutSeparator());
 
         flyout.Items.Add(login);
@@ -718,7 +843,7 @@ public sealed partial class MainWindow : Window
         zoomIn.Click += (_, _) => Zoom.In();
         var zoomOut = new MenuFlyoutItem { Text = "Zoom out", KeyboardAcceleratorTextOverride = "Ctrl+Minus", Icon = new FontIcon { Glyph = "" } };
         zoomOut.Click += (_, _) => Zoom.Out();
-        var zoomReset = new MenuFlyoutItem { KeyboardAcceleratorTextOverride = "Ctrl+0" };
+        var zoomReset = new MenuFlyoutItem { KeyboardAcceleratorTextOverride = "Ctrl+0", Icon = new FontIcon { Glyph = "\uE71E" } };
         zoomReset.Click += (_, _) => Zoom.Reset();
         flyout.Opening += (_, _) => zoomReset.Text = $"Reset zoom ({Zoom.Label})";
         flyout.Items.Add(zoomIn);
@@ -746,6 +871,16 @@ public sealed partial class MainWindow : Window
         button.Flyout = Ui.Menu(flyout);
         return button;
     }
+
+    /// <summary>By App with the keyboard in its search box, from whichever page is open.</summary>
+    private void SearchApps()
+    {
+        if (_page?.FocusSearch() == true) return;
+        _searchOnBuild = true;
+        Navigate(new Route(PageKind.Apps));
+    }
+
+    private bool _searchOnBuild;
 
     /// <summary>Copies a folder of logos in, once - not a link to it.</summary>
     private async Task ImportLogos()
@@ -841,6 +976,11 @@ public sealed partial class MainWindow : Window
 
         _scroller.UpdateLayout();
         _scroller.ChangeView(null, keepScroll ? offset : 0, null, disableAnimation: true);
+        if (_searchOnBuild)
+        {
+            _searchOnBuild = false;
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _page?.FocusSearch());
+        }
         ApplyDebugView();
     }
 
@@ -904,6 +1044,10 @@ public sealed partial class MainWindow : Window
             return;
         }
         _debugApplied = true;
+        // Off the first button, whose keyboard ring would be in the picture.
+        _scroller.IsTabStop = true;
+        _scroller.UseSystemFocusVisuals = false;
+        _scroller.Focus(FocusState.Programmatic);
         // SCREENTIME_DEBUG_SWITCH_THEME=light|dark switches after the first
         // build, through the menu's own path, to photograph a live switch.
         if (Environment.GetEnvironmentVariable("SCREENTIME_DEBUG_SWITCH_THEME") is { Length: > 0 } theme)

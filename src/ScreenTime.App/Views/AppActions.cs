@@ -215,6 +215,7 @@ public static class AppActions
         button.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
         ToolTipService.SetToolTip(button, Ui.TipContent(name != baseName ? $"Rename, recolour or set a logo (originally {baseName})" : "Rename, recolour or set a logo"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"More for {name}");
+        OnyxCursor.Hand(button);
         // Reachable by keyboard even while invisible.
         button.GotFocus += (_, _) => button.Opacity = 1;
 
@@ -348,6 +349,7 @@ public static class AppActions
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.AccentBrush;
         ToolTipService.SetToolTip(button, Ui.TipContent($"Separate: show {name} as an app of its own again"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Separate {name}");
+        OnyxCursor.Hand(button);
         button.Click += async (_, _) =>
         {
             var err = await Task.Run(() => Merge(ctx, key, null));

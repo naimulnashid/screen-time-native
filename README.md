@@ -225,9 +225,12 @@ web dashboard's phone history in once. A phone's logos go in
 - **Search apps** on By App finds an app by its name, its name before a
   rename, or its key or package, folded and hidden apps included. **/** or
   **Ctrl+F** goes to the box; **Esc** clears it, then leaves it.
-- **Table or Grid** on By App (remembered). **Backspace** on an app's page or
+- **Table or Grid** on By App (remembered). **Backspace** or **Alt+Left** on an app's page or
   on Activity goes back.
-- **Light or dark**: Settings > Theme, or follow Windows' setting.
+- **Light or dark**: the sun or moon button in the top bar. Settings > Theme can
+  follow Windows' setting instead.
+- **Alt+1** opens this PC, **Alt+2** to **Alt+9** the phones, in the sidebar's
+  order. Settings > Keyboard shortcuts lists every key.
 - **Click a Top apps bar** to open that app's page.
 - **This PC…** in the settings menu sets the name on the overview.
 
