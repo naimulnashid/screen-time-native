@@ -566,6 +566,25 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
 
+        // Two rows when one is too narrow, the right group still at the right:
+        // decided by what the bar holds, not by a width (rulebook: ui,
+        // "Navigation" 7). Without it Sync now was cut off at the smallest window.
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void Fit()
+        {
+            if (grid.ActualWidth <= 0) return;
+            static double Natural(StackPanel group) => group.Children.Sum(c => c.DesiredSize.Width);
+            var needs = Natural(nav) + nav.Spacing * (nav.Children.Count - 1) + grid.ColumnSpacing + Natural(right) + right.Spacing * (right.Children.Count - 1);
+            var two = needs > grid.ActualWidth;
+            Grid.SetRow(right, two ? 1 : 0);
+            Grid.SetColumn(right, two ? 0 : 1);
+            Grid.SetColumnSpan(right, two ? 2 : 1);
+            grid.RowSpacing = two ? 8 : 0;
+        }
+        grid.SizeChanged += (_, _) => Fit();
+        _sync.SizeChanged += (_, _) => Fit();
+
         return new Border
         {
             Padding = new Thickness(40, 12, 40, 12),

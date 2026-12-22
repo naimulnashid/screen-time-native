@@ -187,10 +187,10 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
 
         if (app.Members.Count > 0)
         {
-            var members = new DataTable([new("App", Left: true), new("Time"), new("", Width: 52)]) { RowPadding = 10 };
+            var members = new DataTable([new("App", Left: true), new("Time"), new("", Width: 60)]) { RowPadding = 10 };
             foreach (var m in app.Members)
                 members.AddRow([
-                    DataTable.Cell(m.Name, numeric: false),
+                    Ui.NameRow(null, DataTable.Cell(m.Name, numeric: false), 0),
                     DataTable.Cell(Format.Duration(m.Ms)),
                     AppActions.Separate(ctx, m.Key, m.Name),
                 ]);

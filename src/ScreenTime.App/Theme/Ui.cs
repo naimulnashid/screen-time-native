@@ -377,6 +377,31 @@ public static class Ui
         return content;
     }
 
+    /// <summary>
+    /// A mark, a name, and whatever follows it (a badge, a menu), on one line.
+    /// A Grid, not a horizontal StackPanel: a panel measures its children at
+    /// infinite width, so a long name never trimmed and was cut off, or ran
+    /// under the figure beside it. Here the name gives way, ends in an
+    /// ellipsis, and shows itself whole on hover once cut.
+    /// </summary>
+    public static Grid NameRow(UIElement? mark, FrameworkElement name, double spacing, params UIElement?[] after)
+    {
+        var row = new Grid { ColumnSpacing = spacing, HorizontalAlignment = HorizontalAlignment.Left };
+        void Add(UIElement? part, GridLength width)
+        {
+            if (part is null) return;
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            Grid.SetColumn((FrameworkElement)part, row.ColumnDefinitions.Count - 1);
+            row.Children.Add(part);
+        }
+        Add(mark, GridLength.Auto);
+        Add(name, new GridLength(1, GridUnitType.Star));
+        foreach (var part in after) Add(part, GridLength.Auto);
+        if (name is TextBlock text && ToolTipService.GetToolTip(text) is null)
+            text.IsTextTrimmedChanged += (_, _) => ToolTipService.SetToolTip(text, text.IsTextTrimmed ? TipContent(text.Text) : null);
+        return row;
+    }
+
     /* ------------------------------------------------------------ Buttons */
 
     /// <summary>The outlined button. <paramref name="primary"/> is the accent one (Refresh).</summary>

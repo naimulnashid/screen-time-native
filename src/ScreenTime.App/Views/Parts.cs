@@ -21,18 +21,14 @@ public static class Parts
     {
         var head = new StackPanel { Margin = new Thickness(0, 0, 0, 35) };
         if (before is not null) head.Children.Add(before);
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-        if (titleExtra is not null) titleRow.Children.Add(titleExtra);
         var h1 = Ui.Text(title, TextStyle.H1, 600, spacing: -0.02);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(h1, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        titleRow.Children.Add(h1);
-        if (titleAfter is not null) titleRow.Children.Add(titleAfter);
-        head.Children.Add(titleRow);
+        head.Children.Add(Ui.NameRow(titleExtra, h1, 14, titleAfter));
         if (sub is not null)
         {
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Margin = new Thickness(0, 6, 0, 0) };
-            line.Children.Add(Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true));
-            if (after is not null) line.Children.Add(after);
+            // The line wraps when it runs out of room, so nothing in it is lost.
+            var line = Ui.NameRow(null, Ui.Text(sub, TextStyle.Small, 400, OnyxTheme.TextDimBrush, wrap: true), 11, after);
+            line.Margin = new Thickness(0, 6, 0, 0);
             if (aside is null)
             {
                 head.Children.Add(line);
