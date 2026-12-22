@@ -10,22 +10,36 @@ namespace ScreenTime.App.Views;
 /// The full history as 26-week blocks stacked oldest first, from the first
 /// day with data. Growing downward keeps the cells the overview's size however
 /// many years accumulate; one colour scale across every block, so a shade
-/// means the same time in every row.
+/// means the same time in every row. With <paramref name="appKey"/>, that app's
+/// time alone, over the days its device recorded.
 /// </summary>
-public sealed class ActivityPage(PageContext ctx) : IPage
+public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
 {
     private List<(string Date, long Total)> _days = [];
+    private string? _app;
 
-    public Route Back { get; } = new(PageKind.Overview);
+    public Route Back { get; } = appKey is null ? new(PageKind.Overview) : new(PageKind.App, appKey);
 
-    public void Load() => _days = ctx.State.Current!.HeatmapDays();
+    public void Load()
+    {
+        var q = ctx.State.Current!;
+        _days = q.HeatmapDays();
+        if (appKey is null) return;
+        var app = q.AppDetailFor(appKey, Core.Query.Scope.All);
+        _app = app?.Name ?? appKey;
+        _days = AppDetailPage.HeatDays(app, _days);
+    }
 
-    public void Placeholder() => _days = Views.Placeholder.Heat();
+    public void Placeholder()
+    {
+        _days = Views.Placeholder.Heat();
+        _app = appKey is null ? null : "VS Code";
+    }
 
     public UIElement Build()
     {
         var page = new StackPanel();
-        var back = Ui.Link("← Overview", () => ctx.Navigate(Back));
+        var back = Ui.Link(_app is null ? "← Overview" : $"← {_app}", () => ctx.Navigate(Back));
         back.Margin = new Thickness(0, 0, 0, 10);
         page.Children.Add(Parts.PageHead("Activity", null, before: back));
 
@@ -48,8 +62,8 @@ public sealed class ActivityPage(PageContext ctx) : IPage
         }
         var span = blocks.Count > 0 ? $" since {Format.DayShort(blocks[0].First)} {blocks[0].First[..4]}" : "";
         body.Children.Add(HeatmapView.Legend(OverviewPage.HeatSummary(blocks.Sum(b => b.Total), blocks.Sum(b => b.ActiveDays), span)));
-        page.Children.Add(Ui.Panel(ctx.State.Device.Label,
-            "Active time per day. Outlined days were never recorded - before the sampler existed, or while it was not running - which is not the same as a quiet day.",
+        page.Children.Add(Ui.Panel(_app ?? ctx.State.DeviceLabel,
+            _app is null ? OverviewPage.ActivityNote(ctx.State.Phone?.ScreenEvents) : AppDetailPage.HeatNote(_app),
             null, body));
         return page;
     }

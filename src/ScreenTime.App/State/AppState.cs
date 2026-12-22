@@ -26,6 +26,7 @@ public sealed class AppState : IDisposable
     private readonly UiSettings _settings;
     private FileSystemWatcher? _watcher;
     private DispatcherQueueTimer? _debounce;
+    private readonly DispatcherQueueTimer _health;
     private string? _signature;
 
     public AppState(DispatcherQueue ui, UiSettings settings)
@@ -35,6 +36,10 @@ public sealed class AppState : IDisposable
         Logos = new LogoStore(ui);
         Logos.Changed += () => _ = ReloadAsync();
         Open();
+        _health = ui.CreateTimer();
+        _health.Interval = TimeSpan.FromMinutes(1);
+        _health.Tick += (_, _) => CheckHealth();
+        _health.Start();
     }
 
     public string? DataDir { get; private set; }
@@ -122,6 +127,27 @@ public sealed class AppState : IDisposable
 
     /// <summary>The sampler's heartbeat, as of the last reload.</summary>
     public SamplerStatus Sampler { get; private set; } = SamplerStatus.Dead;
+
+    /// <summary>Raised on the UI thread when a device starts or stops needing a warning, which no database write announces.</summary>
+    public event Action? HealthChanged;
+
+    /// <summary>What is wrong with a device (null for this PC), for the sidebar; null when nothing is.</summary>
+    public string? Problem(PhoneDevice? phone) => phone is null
+        ? !Sampler.Alive && Sampler.Updated is not null ? "not recording" : null
+        : phone.OverdueHours(DateTime.UtcNow) is { } h ? $"last upload {Core.View.Format.Relative(h)}" : null;
+
+    private string Problems() => string.Join('|', Phones.Select(Problem).Prepend(Problem(null)).Select(p => p is null ? "" : "!"));
+
+    private string _problems = "";
+
+    private void CheckHealth()
+    {
+        Sampler = SamplerStatus.Read(AppPaths.SamplerDir);
+        var now = Problems();
+        if (now == _problems) return;
+        _problems = now;
+        HealthChanged?.Invoke();
+    }
 
     /// <summary>The newest day with data and its active time.</summary>
     public (string? Date, long Ms) Latest { get; private set; }
@@ -235,6 +261,7 @@ public sealed class AppState : IDisposable
             PhoneHoursSinceSuccess = result.PhoneHours;
             // A phone's first upload adds it to the sidebar without a restart.
             Phones = result.Phones;
+            CheckHealth();
             if (!(onlyIfChanged && result.Signature == _signature))
             {
                 _signature = result.Signature;
@@ -309,6 +336,7 @@ public sealed class AppState : IDisposable
 
     public void Dispose()
     {
+        _health.Stop();
         _watcher?.Dispose();
         Logos.Dispose();
     }

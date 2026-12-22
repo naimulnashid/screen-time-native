@@ -182,6 +182,24 @@ class Ui(private val context: Context) {
         setOnClickListener { onClick() }
     }
 
+    /** Dims a button that would do nothing just now, and stops it answering. */
+    fun enable(button: View, on: Boolean) {
+        button.isEnabled = on
+        button.alpha = if (on) 1f else 0.6f
+    }
+
+    /** Why the card's last action failed, under it; hidden until [say] gives it words. */
+    fun error() = text("", 13.5f, Palette.BAD).apply {
+        setPadding(0, dp(12), 0, 0)
+        visibility = View.GONE
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    fun say(error: TextView, message: String) {
+        error.text = message
+        error.visibility = if (message.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     /** A small button that sits at the end of a row. */
     fun smallButton(label: String, onClick: () -> Unit) = TextView(context).apply {
         text = label

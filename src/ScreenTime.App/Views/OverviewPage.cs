@@ -12,21 +12,22 @@ namespace ScreenTime.App.Views;
 /// <summary>
 /// The laptop's overview, section for section the web dashboard's: three
 /// score cards, Daily trend, Activity, Shape of the day, By day of week and
-/// By month, Top apps by day, Most opened by day, and "Where the time went" LAST - it answers whether the
+/// By month, Apps by day, and "Where the time went" LAST - it answers whether the
 /// numbers can be believed, not how the day was spent.
 /// </summary>
 /// <remarks>
-/// Every figure covers all history. The two stacks carry their own range
-/// menu, opening on 30 days, and each range arrives ready-made with its own
-/// top apps, so the menu only picks one.
+/// Every figure covers all history. Apps by day carries its own range menu,
+/// opening on 30 days, and a Time | Opens switch. Each range of each measure
+/// arrives ready-made with its own top apps, so both only pick one.
 /// </remarks>
 public sealed class OverviewPage(PageContext ctx) : IPage
 {
     private OverviewData? _data;
     private List<(string Date, long Total)> _heat = [];
     private long _rows;
-    private int _timeRange = Scope.DefaultChartDays;
-    private int _opensRange = Scope.DefaultChartDays;
+    private int _stackRange = Scope.DefaultChartDays;
+    // Not remembered: the card opens on Time, the primary measure.
+    private Measure _stackMeasure = Measure.Time;
     private int _rhythmRange = Scope.DefaultChartDays;
 
     public void Load()
@@ -81,9 +82,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             "One day of data so far. The trend appears once the sampler has run across more than one day."));
 
         // ---- Activity
-        page.Children.Add(Ui.Panel("Activity",
-            "Active time per day. Outlined days were never recorded - before the sampler existed, or while it was not running - which is not the same as a quiet day.",
-            null, ActivityBody()));
+        page.Children.Add(Ui.Panel("Activity", ActivityNote(null), null, ActivityBody()));
 
         // ---- Shape of the day, right after the heat map (the owner, 2026-12-16)
         page.Children.Add(HourPanel(data.Hourly, Measure.Time, "Shape of the day", "Active time by hour of day, summed over all history."));
@@ -91,9 +90,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // ---- By day of week, by month: after the heat map, as on the web
         page.Children.Add(RhythmFor(data, "Average active time per day"));
 
-        // ---- The two stacks, each ranked by its own measure, each with its own range.
-        page.Children.Add(StackCard(data.TimeByApp, () => _timeRange, d => _timeRange = d, Measure.Time, "Top apps by day", "Active time per day, top 8 apps stacked; everything else grouped as Other."));
-        page.Children.Add(StackCard(data.OpensByApp, () => _opensRange, d => _opensRange = d, Measure.Count, "Most opened by day", "Opens per day, top 8 apps stacked; everything else grouped as Other."));
+        // ---- Apps by day: time or opens, each ranked by its own measure.
+        page.Children.Add(StackCard(data, "Active time per day, top 8 apps stacked; everything else grouped as Other."));
 
         // ---- Where the time went
         page.Children.Add(Ui.Panel("Where the time went", "Every millisecond the sampler accounted for, and how.", null, KindsBody(data.Kinds)));
@@ -103,7 +101,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     /// <summary>
     /// A phone's overview, the web dashboard's: screen time over unlocks,
     /// each as the latest day, the daily average and all history; the trend,
-    /// the heat map, the shape of the day, the weekday pair, the two stacks; and last, how much
+    /// the heat map, the shape of the day, the weekday pair, apps by day; and last, how much
     /// of screen-on any app accounts for. Below Android 9 every word says
     /// "in apps", the unlock row goes, and the last card says why.
     /// </summary>
@@ -146,22 +144,19 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var perDay = screen ? "Screen-on per day" : "Time in apps per day";
         page.Children.Add(TrendPanel(data.Daily, d => $"{perDay} across {days} with data{d}.", "One day of data so far."));
 
-        page.Children.Add(Ui.Panel("Activity",
-            $"{perDay}. Outlined days were never recorded - before the phone first synced, or evicted before it did - which is not the same as a quiet day.",
-            null, ActivityBody()));
+        page.Children.Add(Ui.Panel("Activity", ActivityNote(screen), null, ActivityBody()));
 
         page.Children.Add(HourPanel(data.Hourly, Measure.Time, "Shape of the day",
             screen ? "Screen-on time by hour of day, summed over all history." : "Time in apps by hour of day, summed over all history."));
 
         page.Children.Add(RhythmFor(data, screen ? "Average screen-on time per day" : "Average time in apps per day"));
 
-        page.Children.Add(StackCard(data.TimeByApp, () => _timeRange, d => _timeRange = d, Measure.Time, "Top apps by day",
+        page.Children.Add(StackCard(data,
             screen
                 ? "Time in apps per day, top 8 stacked; everything else grouped as Other. Apps never cover all of screen-on time: see the last card."
-                : "Time in apps per day, top 8 stacked; everything else grouped as Other."));
-        page.Children.Add(StackCard(data.OpensByApp, () => _opensRange, d => _opensRange = d, Measure.Count, "Most opened by day", "Opens per day, top 8 apps stacked; everything else grouped as Other.",
+                : "Time in apps per day, top 8 stacked; everything else grouped as Other.",
             phone.HomeNames.Count == 0 ? null
-                : $"{string.Join(", ", phone.HomeNames)} {(phone.HomeNames.Count == 1 ? "is" : "are")} left out: the home screen is what you pass through between apps, not something you open. It keeps its band in Top apps by day above."));
+                : $"{string.Join(", ", phone.HomeNames)} {(phone.HomeNames.Count == 1 ? "is" : "are")} left out: the home screen is what you pass through between apps, not something you open. It keeps its band under Time."));
 
         if (!screen)
         {
@@ -242,31 +237,46 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     }
 
     /// <summary>
-    /// A stacked chart with its own range menu. The range's leading app sits
-    /// in the subtitle, because the menu takes the head's right slot.
+    /// Apps by day: one stack with a Time | Opens switch and a range menu
+    /// (rulebook: components, "Charts"; two cards of one shape until 0.10.0).
+    /// The two measures keep their own top eights: what you spend longest in is
+    /// not what you open most. The leading app sits in the subtitle, because
+    /// the controls take the head's right slot. Both redraw this card alone.
     /// </summary>
-    // Its range menu redraws this card alone, from the ranges already loaded.
-    private Border StackCard(IReadOnlyDictionary<int, StackData> ranges, Func<int> days, Action<int> setDays, Measure measure, string title, string sub, string? note = null) =>
-        OnyxRedrawable.Of((redraw, rise) => StackBody(ranges, days(), d =>
-        {
-            setDays(d);
-            redraw();
-        }, measure, title, sub, note, rise));
-
-    private Border StackBody(IReadOnlyDictionary<int, StackData> ranges, int days, Action<int> changed, Measure measure, string title, string sub, string? note, bool rise)
+    /// <param name="opensNote">Said under the chart while it shows opens.</param>
+    private Border StackCard(OverviewData data, string timeSub, string? opensNote = null) => OnyxRedrawable.Of((redraw, rise) =>
     {
-        var stack = ranges.GetValueOrDefault(days) ?? StackData.Empty;
+        var time = _stackMeasure == Measure.Time;
+        return StackBody(data, time ? timeSub : "Opens per day, top 8 apps stacked; everything else grouped as Other.", time ? null : opensNote, redraw, rise);
+    });
+
+    private Border StackBody(OverviewData data, string sub, string? note, Action redraw, bool rise)
+    {
+        const string title = "Apps by day";
+        var measure = _stackMeasure;
+        var stack = (measure == Measure.Time ? data.TimeByApp : data.OpensByApp).GetValueOrDefault(_stackRange) ?? StackData.Empty;
         var top = stack.Series.Select((s, i) => (s, i)).FirstOrDefault(x => x.s.Id is not null);
         if (top.s is not null)
             sub += measure == Measure.Time
                 ? $" Top app {stack.Names[top.i]}, {Format.Duration(top.s.Total)}."
                 : $" Most opened {stack.Names[top.i]}, {Format.Opens(top.s.Total)}.";
-        var menu = Parts.RangeBox(days, changed, $"{title} range");
+        var menu = OnyxSwitch.Aside(
+            Parts.MeasureSwitch(measure, m =>
+            {
+                _stackMeasure = m;
+                redraw();
+            }, "apps by day"),
+            Parts.RangeBox(_stackRange, d =>
+            {
+                _stackRange = d;
+                redraw();
+            }, $"{title} range"));
         if (stack.Points.Count < 2)
             return Ui.Panel(title, sub, menu, Parts.Note(stack.Points.Count == 1 ? "One day of data in this range." : "Nothing recorded in this range."), rise);
         var body = new Microsoft.UI.Xaml.Controls.StackPanel();
         body.Children.Add(AppCharts.Stack(stack, measure, ctx.State.Colors));
-        body.Children.Add(AppIconView.Legend(stack.Names, ctx.State.Colors, ctx.State.Icons));
+        body.Children.Add(AppIconView.Legend(stack.Names, ctx.State.Colors, ctx.State.Icons,
+            i => stack.Series[i].Id is { } key && data.Pages.Contains(key) ? () => ctx.Navigate(new Route(PageKind.App, key)) : null));
         if (note is not null)
         {
             var text = Parts.Note(note);
@@ -316,15 +326,34 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         return new DonutChart(slices, total, caption, v => Format.Duration((long)v)) { VerticalAlignment = VerticalAlignment.Center };
     }
 
-    private Microsoft.UI.Xaml.Controls.StackPanel ActivityBody()
+    /// <summary>
+    /// What the heat map counts, and what an outlined day is: the overview's
+    /// card and the Activity page's. <paramref name="screenEvents"/> is null
+    /// for the PC, and false for a phone below Android 9.
+    /// </summary>
+    public static string ActivityNote(bool? screenEvents) => screenEvents switch
     {
-        var block = Heatmap.Recent(_heat);
+        null => $"Active time per day. {Unrecorded(false)}",
+        true => $"Screen-on per day. {Unrecorded(true)}",
+        false => $"Time in apps per day. {Unrecorded(true)}",
+    };
+
+    /// <summary>Why a day is outlined rather than empty.</summary>
+    private static string Unrecorded(bool phone) =>
+        $"Outlined days were never recorded - {(phone ? "before the phone first synced, or evicted before it did" : "before the sampler existed, or while it was not running")} - which is not the same as a quiet day.";
+
+    private Microsoft.UI.Xaml.Controls.StackPanel ActivityBody() => HeatBody(ctx, _heat, new Route(PageKind.Activity));
+
+    /// <summary>The last six months, with Expand to <paramref name="all"/>. Shared with the app page.</summary>
+    public static Microsoft.UI.Xaml.Controls.StackPanel HeatBody(PageContext ctx, IReadOnlyList<(string Date, long Total)> days, Route all)
+    {
+        var block = Heatmap.Recent(days);
         var body = new Microsoft.UI.Xaml.Controls.StackPanel();
         body.Children.Add(new HeatmapView(block, block.Peak, ms => Format.Duration(ms), Format.DayLong));
         // Always offered: a control that appears only once the history is long
         // enough is one nobody finds.
         var expand = Ui.Chip("Expand", false, small: true);
-        expand.Click += (_, _) => ctx.Navigate(new Route(PageKind.Activity));
+        expand.Click += (_, _) => ctx.Navigate(all);
         body.Children.Add(HeatmapView.Legend(HeatSummary(block.Total, block.ActiveDays, " in the last 6 months"), expand));
         return body;
     }

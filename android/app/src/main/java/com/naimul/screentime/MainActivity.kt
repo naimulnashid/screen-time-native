@@ -17,6 +17,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var ui: Ui
 
     private lateinit var content: LinearLayout
+    private lateinit var scroll: ScrollView
     private lateinit var urlField: EditText
     private lateinit var tokenField: EditText
 
@@ -57,12 +59,20 @@ class MainActivity : Activity() {
     private lateinit var statSendsTo: TextView
     private lateinit var statSchedule: TextView
     private lateinit var statReach: TextView
-    private lateinit var syncButton: TextView
+    private lateinit var mainButton: TextView
+
+    // Your PC: folded to its title once the inbox makes it a setup detail
+    private lateinit var pcCard: Ui.Card
+    private lateinit var pcToggle: TextView
+    private lateinit var pcError: TextView
+    private lateinit var testButton: TextView
+    private var pcOpen = false
 
     // Cards whose contents change with state
     private lateinit var permissions: Ui.Card
     private lateinit var inboxBadge: TextView
     private lateinit var inboxText: TextView
+    private lateinit var inboxError: TextView
     private lateinit var inboxActions: LinearLayout
 
     private val chips = mutableMapOf<Int, TextView>()
@@ -71,6 +81,19 @@ class MainActivity : Activity() {
     private lateinit var statusScrim: View
 
     private var syncing = false
+
+    /** A request to the PC in flight: one at a time, so quick taps cannot race each other's settings. */
+    private enum class Asking { TEST, SETUP }
+    private var asking: Asking? = null
+
+    /** What stands between this phone and a sync, in the order it has to be done. */
+    private enum class Step { ACCESS, PC, SYNC }
+
+    private fun step(): Step = when {
+        !SyncRunner.hasUsageAccess(this) -> Step.ACCESS
+        !prefs.isConfigured -> Step.PC
+        else -> Step.SYNC
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,12 +106,13 @@ class MainActivity : Activity() {
         content.addView(statusCard())
         permissions = ui.card("Permissions")
         content.addView(permissions.view)
-        content.addView(connectionCard())
+        pcCard = connectionCard()
+        content.addView(pcCard.view)
         content.addView(inboxCard())
         content.addView(scheduleCard())
         content.addView(repairCard())
 
-        val scroll = ScrollView(this).apply {
+        scroll = ScrollView(this).apply {
             setBackgroundColor(Palette.BG)
             isFillViewport = true
             addView(content)
@@ -205,10 +229,11 @@ class MainActivity : Activity() {
         card.addView(ui.gap(14))
         card.addView(pair(schedule, reach))
 
-        syncButton = ui.button("Sync now", Ui.Kind.PRIMARY) { syncNow() }.apply {
+        // The next thing to do: a missing step until there is none, then Sync now.
+        mainButton = ui.button("Sync now", Ui.Kind.PRIMARY) { nextStep() }.apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(20)
         }
-        card.addView(syncButton)
+        card.addView(mainButton)
         return card
     }
 
@@ -218,9 +243,26 @@ class MainActivity : Activity() {
         addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
     }
 
-    private fun connectionCard(): View {
+    private fun connectionCard(): Ui.Card {
         val card = ui.card("Your PC")
         val body = card.body
+        pcToggle = ui.text("Edit", 13.5f, Palette.ACCENT, bold = true).apply {
+            gravity = Gravity.CENTER
+            minHeight = ui.dp(48)
+            setPadding(ui.dp(14), 0, ui.dp(14), 0)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                pcOpen = !pcOpen
+                refreshStatus()
+            }
+        }
+        titleRow(card, pcToggle).apply {
+            // The toggle's touch area hangs over the card's padding, so the
+            // title keeps the height the other cards give theirs.
+            (pcToggle.layoutParams as LinearLayout.LayoutParams).setMargins(0, -ui.dp(12), -ui.dp(14), -ui.dp(12))
+            clipChildren = false
+        }
 
         val urlLabel = ui.fieldLabel("Address").apply { setPadding(0, 0, 0, ui.dp(6)) }
         body.addView(urlLabel)
@@ -238,12 +280,24 @@ class MainActivity : Activity() {
         tokenLabel.labelFor = tokenField.id
         body.addView(tokenBox)
 
-        body.addView(
-            ui.button("Save and test connection") { saveAndTest() }.apply {
-                (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(16)
-            },
-        )
-        return card.view
+        testButton = ui.button("Save and test connection") { saveAndTest() }.apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(16)
+        }
+        body.addView(testButton)
+        pcError = ui.error()
+        body.addView(pcError)
+        return card
+    }
+
+    /** Puts something at the end of a card's title line. */
+    private fun titleRow(card: Ui.Card, end: View): LinearLayout {
+        val title = card.view.getChildAt(0)
+        card.view.removeViewAt(0)
+        return ui.row().apply {
+            addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(end)
+            card.view.addView(this, 0)
+        }
     }
 
     /*
@@ -254,18 +308,15 @@ class MainActivity : Activity() {
     */
     private fun inboxCard(): View {
         val card = ui.card("Cloud inbox")
-        val title = card.view.getChildAt(0)
-        card.view.removeViewAt(0)
-        val top = ui.row()
-        top.addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         inboxBadge = ui.badge("", Palette.TEXT, Palette.INPUT)
-        top.addView(inboxBadge)
-        card.view.addView(top, 0)
+        titleRow(card, inboxBadge)
 
         inboxText = ui.text("", 13.5f, Palette.TEXT_DIM)
         card.body.addView(inboxText)
         inboxActions = ui.column()
         card.body.addView(inboxActions)
+        inboxError = ui.error()
+        card.body.addView(inboxError)
         return card.view
     }
 
@@ -340,14 +391,43 @@ class MainActivity : Activity() {
         if (prefs.isConfigured) SyncJobService.schedule(this)
     }
 
-    private fun setUpInbox() {
+    /** The status card's button: the first missing step, or a sync. */
+    private fun nextStep() {
         save()
+        when (step()) {
+            // Cannot be granted by a runtime prompt; it is a Settings toggle.
+            Step.ACCESS -> startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            Step.PC -> askForPc()
+            Step.SYNC -> syncNow()
+        }
+    }
+
+    /** Opens Your PC on the first field still empty, with the keyboard up. */
+    private fun askForPc() {
+        pcOpen = true
+        refreshStatus()
+        val field = if (prefs.serverUrl.isEmpty()) urlField else tokenField
+        field.requestFocus()
+        field.post {
+            scroll.smoothScrollTo(0, pcCard.view.top)
+            getSystemService(InputMethodManager::class.java).showSoftInput(field, 0)
+        }
+    }
+
+    private fun setUpInbox() {
+        if (asking != null || syncing) return
+        save()
+        ui.say(pcError, "")
+        ui.say(inboxError, "")
         if (prefs.serverUrl.isEmpty() || prefs.token.isEmpty()) {
-            toast("Enter the PC's address and token first. The phone must be on the same network as the PC.")
+            ui.say(inboxError, "Enter the PC's address and token first. The phone must be on the same network as the PC.")
+            askForPc()
             return
         }
-        toast("Asking the PC...")
+        asking = Asking.SETUP
+        refreshStatus()
         Thread {
+            var failure = ""
             val message = try {
                 val setup = Uploader(prefs).fetchInboxSetup()
                 // Computed here from the key itself and compared with the
@@ -359,13 +439,20 @@ class MainActivity : Activity() {
                 SyncJobService.schedule(this)
                 SyncWatchdog.schedule(this)
                 val test = Uploader(prefs).test()
-                if (test.ok) "Cloud inbox on. PC key $fp"
-                else "Cloud inbox saved, but the test failed: ${test.message}"
+                if (!test.ok) failure = "Cloud inbox saved, but the test failed: ${test.message}"
+                "Cloud inbox on. PC key $fp"
             } catch (e: Exception) {
-                e.message ?: e.javaClass.simpleName
+                failure = e.message ?: e.javaClass.simpleName
+                ""
             }
             runOnUiThread {
-                toast(message)
+                asking = null
+                // A failure stays in the card until the next try; a toast is gone before it is read.
+                ui.say(inboxError, failure)
+                if (failure.isEmpty()) {
+                    pcOpen = false
+                    toast(message)
+                }
                 refreshStatus()
             }
         }.start()
@@ -386,11 +473,15 @@ class MainActivity : Activity() {
     }
 
     private fun saveAndTest() {
+        if (asking != null || syncing) return
         save()
+        ui.say(pcError, "")
         if (!prefs.isConfigured) {
-            toast("Enter the address and the token first")
+            ui.say(pcError, "Enter the address and the token first.")
             return
         }
+        asking = Asking.TEST
+        refreshStatus()
         Thread {
             val result = try {
                 Uploader(prefs).test()
@@ -398,15 +489,22 @@ class MainActivity : Activity() {
                 Uploader.Result(false, e.message ?: "failed", null)
             }
             runOnUiThread {
-                toast(if (result.ok) "Connected" else result.message)
+                asking = null
+                if (result.ok) toast("Connected") else ui.say(pcError, result.message)
                 refreshStatus()
             }
         }.start()
     }
 
     private fun syncNow() {
-        if (syncing) return
+        if (syncing || asking != null) return
         save()
+        // Run without a step it needs, a sync stores a failure that the status
+        // card goes on showing after the setup is finished.
+        if (step() != Step.SYNC) {
+            nextStep()
+            return
+        }
         syncing = true
         refreshStatus()
         Thread {
@@ -486,8 +584,22 @@ class MainActivity : Activity() {
         } else {
             "Not measured"
         }
-        syncButton.text = if (syncing) "Syncing…" else "Sync now"
-        syncButton.alpha = if (syncing) 0.6f else 1f
+        mainButton.text = when {
+            syncing -> "Syncing…"
+            !usageAccess -> "Grant usage access"
+            !prefs.isConfigured -> "Connect to your PC"
+            else -> "Sync now"
+        }
+        ui.enable(mainButton, !syncing && asking == null)
+
+        /* Your PC: needed only to set the inbox up, so folded once it is. */
+        val folded = prefs.usesInbox && !pcOpen
+        pcCard.body.visibility = if (folded) View.GONE else View.VISIBLE
+        pcToggle.visibility = if (prefs.usesInbox) View.VISIBLE else View.GONE
+        pcToggle.text = if (folded) "Edit" else "Hide"
+        pcToggle.contentDescription = if (folded) "Edit your PC's address and token" else "Hide your PC's address and token"
+        testButton.text = if (asking == Asking.TEST) "Testing…" else "Save and test connection"
+        ui.enable(testButton, asking == null && !syncing)
 
         /* Permissions: shown only while something is missing, with the fix. */
         permissions.body.removeAllViews()
@@ -496,11 +608,8 @@ class MainActivity : Activity() {
             ui.statusRow(
                 if (usageAccess) Palette.ACCENT else Palette.BAD,
                 "Usage access",
+                // The status card's button is the one that grants it.
                 if (usageAccess) "" else "Required",
-                // Cannot be granted by a runtime prompt; it is a Settings toggle.
-                if (usageAccess) null else ui.smallButton("Grant") {
-                    startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                },
             ),
         )
         // Without notifications the stale-sync warning is dropped silently,
@@ -537,7 +646,7 @@ class MainActivity : Activity() {
             inboxBadge.setTextColor(Palette.ACCENT_BRIGHT)
             inboxBadge.background = ui.rounded(Palette.ACCENT_DIM, 999)
             inboxText.text = "PC key ${Sealer.fingerprint(prefs.inboxKey)}"
-            inboxActions.addView(ui.button("Set up again", Ui.Kind.SECONDARY) { setUpInbox() })
+            inboxActions.addView(ui.button(if (asking == Asking.SETUP) "Asking the PC…" else "Set up again", Ui.Kind.SECONDARY) { setUpInbox() })
             inboxActions.addView(
                 ui.button("Turn off", Ui.Kind.DANGER) { confirmTurnOffInbox() }.apply {
                     (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(4)
@@ -548,8 +657,9 @@ class MainActivity : Activity() {
             inboxBadge.setTextColor(Palette.TEXT_DIM)
             inboxBadge.background = ui.rounded(Palette.INPUT, 999)
             inboxText.text = "Sync from anywhere, even with the PC off."
-            inboxActions.addView(ui.button("Set up from the PC", Ui.Kind.SECONDARY) { setUpInbox() })
+            inboxActions.addView(ui.button(if (asking == Asking.SETUP) "Asking the PC…" else "Set up from the PC", Ui.Kind.SECONDARY) { setUpInbox() })
         }
+        for (i in 0 until inboxActions.childCount) ui.enable(inboxActions.getChildAt(i), asking == null && !syncing)
     }
 
     /** What the system accepted, not what was asked for. */

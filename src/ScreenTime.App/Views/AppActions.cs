@@ -3,6 +3,7 @@ using ScreenTime.App.Theme;
 using ScreenTime.Core;
 using ScreenTime.Core.Data;
 using ScreenTime.Core.Naming;
+using ScreenTime.Core.View;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -270,13 +271,19 @@ public static class AppActions
     {
         var stack = new StackPanel { Width = 300, Spacing = 10 };
         stack.Children.Add(Ui.Text($"Count {name} as part of", TextStyle.Small, 600, wrap: true));
+        var search = new TextBox { PlaceholderText = "Search apps", FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small), SelectionHighlightColor = OnyxTheme.AccentBrush, IsSpellCheckEnabled = false };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(search, "Search apps");
+        // A flyout is not a dialog, so Ui.Accented does not reach it: the focused edge would wear Windows' accent.
+        search.Resources["TextControlBorderBrushFocused"] = OnyxTheme.AccentBrush;
+        stack.Children.Add(search);
         // A list in the flyout, not a ComboBox: a ComboBox's drop-down is a
         // popup opened from this flyout's popup, and scrolling it with a long
         // list hung the UI thread at full CPU (measured on 162 apps, 0.2.1).
         var box = new ListView
         {
             SelectionMode = ListViewSelectionMode.Single,
-            MaxHeight = 280,
+            // Fixed, so the flyout keeps its shape while the search narrows the list.
+            Height = 280,
             FontFamily = OnyxFonts.Sans,
             BorderBrush = OnyxTheme.BorderBrush,
             BorderThickness = new Thickness(1),
@@ -290,7 +297,27 @@ public static class AppActions
         box.Resources["ListViewItemBackgroundSelectedPressed"] = OnyxTheme.AccentDimBrush;
         foreach (var state in new[] { "", "PointerOver", "Pressed" })
             box.Resources[$"ListViewItemSelectionIndicator{state}Brush"] = OnyxTheme.AccentBrush;
-        foreach (var o in others) box.Items.Add(o.Name);
+        // By App's own search, so both boxes find the same apps.
+        void Fill()
+        {
+            var chosen = (box.SelectedItem as ListViewItem)?.Tag as string;
+            var words = AppSearch.Words(search.Text);
+            box.Items.Clear();
+            foreach (var o in others.Where(o => AppSearch.Matches(AppSearch.Text(o.Name, o.Key), words)))
+            {
+                var label = Ui.Text(o.Name, TextStyle.Small, selectable: false);
+                label.VerticalAlignment = VerticalAlignment.Center;
+                label.TextTrimming = TextTrimming.CharacterEllipsis;
+                var item = new ListViewItem { Content = Ui.NameRow(AppIconView.Create(o.Name, ctx.State.Colors, ctx.State.Icons, 18), label, 9.6), Tag = o.Key };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, o.Name);
+                box.Items.Add(item);
+                if (o.Key == chosen) box.SelectedItem = item;
+            }
+            if (box.Items.Count == 0)
+                box.Items.Add(new ListViewItem { Content = Ui.Text($"No app matches “{search.Text.Trim()}”", TextStyle.Small, 400, OnyxTheme.TextFaintBrush, selectable: false), IsEnabled = false });
+        }
+        Fill();
+        search.TextChanged += (_, _) => Fill();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, $"App to merge {name} into");
         stack.Children.Add(box);
         stack.Children.Add(Ui.Text("Its time and opens are then shown as that app's on every page. Separate it again from that app's Merged apps.", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush, wrap: true));
@@ -300,13 +327,13 @@ public static class AppActions
         var go = Ui.Button("Merge", primary: true, padding: new Thickness(16, 7, 16, 7));
         go.HorizontalAlignment = HorizontalAlignment.Right;
         go.IsEnabled = false;
-        box.SelectionChanged += (_, _) => go.IsEnabled = box.SelectedIndex >= 0;
+        box.SelectionChanged += (_, _) => go.IsEnabled = box.SelectedItem is ListViewItem { Tag: string };
         stack.Children.Add(go);
         var flyout = new Flyout { Content = stack, Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Opened += (_, _) => search.Focus(FocusState.Programmatic);
         go.Click += async (_, _) =>
         {
-            if (box.SelectedIndex < 0) return;
-            var into = others[box.SelectedIndex].Key;
+            if (box.SelectedItem is not ListViewItem { Tag: string into }) return;
             var err = await Task.Run(() => Merge(ctx, key, into));
             if (err != MergeError.None)
             {
@@ -362,7 +389,7 @@ public static class AppActions
     /// <summary>
     /// A name cell: the mark, the name (a link when the app earns a page), a
     /// "system" badge for a Windows component, a "hidden" badge when listed
-    /// again, and the "..." on hover.
+    /// again, and the "..." while the pointer is on the row, which the returned Hover is told.
     /// </summary>
     /// <remarks>
     /// A Grid, not a horizontal StackPanel: a StackPanel offers its children
@@ -372,7 +399,7 @@ public static class AppActions
     /// Left-aligned (as the table sets it), the Grid still sizes to its
     /// content, so a short name keeps its badges and menu beside it.
     /// </remarks>
-    public static Grid NameCell(PageContext ctx, string key, string name, string baseName, bool system, bool detailed,
+    public static (Grid Cell, Action<bool> Hover) NameCell(PageContext ctx, string key, string name, string baseName, bool system, bool detailed,
         bool hidden = false, IReadOnlyList<(string Key, string Name)>? candidates = null)
     {
         var state = ctx.State;
@@ -401,9 +428,11 @@ public static class AppActions
         if (hidden) Add(Ui.Badge("hidden", padding: new Thickness(7, 1.5, 7, 2)));
         var menu = Menu(ctx, key, name, baseName, hidden, candidates);
         Add(menu);
-        cell.PointerEntered += (_, _) => menu.Opacity = 1;
-        cell.PointerExited += (_, _) => { if (menu.FocusState == FocusState.Unfocused) menu.Opacity = 0; };
         AcceptLogoDrop(ctx, cell, name);
-        return cell;
+        return (cell, on =>
+        {
+            if (on) menu.Opacity = 1;
+            else if (menu.FocusState == FocusState.Unfocused) menu.Opacity = 0;
+        });
     }
 }

@@ -25,8 +25,8 @@ android {
         // Lint's NewApi check (run by assembleRelease) guards the rest.
         minSdk = 27
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.4.0"
+        versionCode = 10
+        versionName = "1.5.0"
     }
 
     // BuildConfig is off by default from AGP 8; Uploader reports the app

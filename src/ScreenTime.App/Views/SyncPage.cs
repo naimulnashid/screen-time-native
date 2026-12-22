@@ -22,7 +22,7 @@ namespace ScreenTime.App.Views;
 /// </remarks>
 public sealed class SyncPage(PageContext ctx) : IPage
 {
-    private const int PageSize = Pages.PageSize;
+    private const int PageSize = Parts.RunsPageSize;
     private SyncData? _data;
     private SamplerStatus _sampler = SamplerStatus.Dead;
     private TaskInfo? _task;
@@ -102,6 +102,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 
+        if (Parts.RecentErrors(data.Errors) is { } errors) page.Children.Add(errors);
         page.Children.Add(RunsPanel(data));
         page.Children.Add(TaskPanel());
         return page;
@@ -156,8 +157,6 @@ public sealed class SyncPage(PageContext ctx) : IPage
 
     private Border RunsPanel(SyncData data)
     {
-        UIElement? aside = null;
-
         var table = new DataTable([
             new("Started"), new("Status", Left: true), new("Spans"), new("New"), new("Already saved", Optional: true), new("Took", Optional: true), new("Backup", Left: true),
         ]) { RowPadding = 11 };
@@ -190,27 +189,9 @@ public sealed class SyncPage(PageContext ctx) : IPage
             body.Children.Add(pager);
         }
 
-        var errors = data.Runs.Where(r => r.Error is not null).Take(5).ToList();
-        if (errors.Count > 0)
-        {
-            var box = new StackPanel { Margin = new Thickness(0, 22, 0, 0), Spacing = 6 };
-            var head = Parts.StatLabel("Recent errors");
-            head.Margin = new Thickness(0, 0, 0, 4);
-            box.Children.Add(head);
-            foreach (var r in errors)
-            {
-                var line = Ui.Text("", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
-                line.FontFamily = OnyxFonts.Mono;
-                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.DateTimeLocal(r.StartedAt), Foreground = OnyxTheme.TextDimBrush });
-                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " — " + r.Error });
-                box.Children.Add(new Border { Background = OnyxTheme.DangerDimBrush, CornerRadius = new CornerRadius(Ui.RadiusSmall), Padding = new Thickness(13, 10, 13, 10), Child = line });
-            }
-            body.Children.Add(box);
-        }
-
         return Ui.Panel("Run history",
             "Newest first. Each run folds the sampler's spans into the database; one that adds nothing is normal - the spans were already saved, which is the dedup working.",
-            aside, body);
+            null, body);
     }
 
     /// <summary>The one scheduled task, as Windows reports it.</summary>

@@ -99,14 +99,15 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
             return Rows(db, """
                 SELECT d.device_id, d.slug, d.label, d.model, d.brand, d.android_release, d.sdk_int, d.events_reach_utc, d.last_seen_utc,
                        (SELECT COALESCE(SUM(duration_ms), 0) FROM android_screen s WHERE s.device_id = d.device_id AND s.kind = 'screen_on'),
-                       (SELECT COALESCE(SUM(duration_ms), 0) FROM android_segments g WHERE g.device_id = d.device_id)
+                       (SELECT COALESCE(SUM(duration_ms), 0) FROM android_segments g WHERE g.device_id = d.device_id),
+                       (SELECT MAX(finished_at) FROM android_sync_log l WHERE l.device_id = d.device_id AND l.status = 'success')
                   FROM android_devices d
                 """, r =>
                 {
                     var sdk = r.GetInt32(6);
                     var screen = sdk == 0 || sdk >= ScreenEventsSdk;
                     return new PhoneDevice(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), sdk,
-                        S(r, 7), r.GetString(8), screen ? L(r, 9) : L(r, 10));
+                        S(r, 7), r.GetString(8), screen ? L(r, 9) : L(r, 10)) { LastUploadUtc = S(r, 11) };
                 })
                 .OrderByDescending(d => d.Ms).ThenBy(d => d.Label, StringComparer.OrdinalIgnoreCase).ToList();
         }
@@ -331,6 +332,7 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
             Phone = new PhoneFacts(screen, unlocked, unlocks.GetValueOrDefault(newest),
                 unlocks.Count > 0 ? (int)Round((double)unlocksTotal / unlocks.Count) : 0, unlocksTotal,
                 inApps, Math.Max(0, total - inApps), homes.Select(h => names.GetValueOrDefault(h, h)).ToList()),
+            Pages = UsageQueries.WithPages(time),
         };
     });
 
@@ -554,6 +556,10 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
         // Below Android 9 "in an app" is the union the Overview's total shows,
         // so the two pages agree to the second.
         if (!screen) inApps = first is null ? 0 : Headline(db, false, first, newest!).Sum(b => b.Ms);
-        return new PhoneSyncData(runs, total, last, hours, reach, on > 0 ? (double)flight / on * 100 : 0, on, unlocked, inApps, days, apps, first, newest);
+        var since = RecentErrors.Since(DateTime.UtcNow);
+        var errors = new RecentErrors(
+            Rows(db, "SELECT started_at, error FROM android_sync_log WHERE device_id = $p0 AND error IS NOT NULL AND started_at >= $p1 ORDER BY id DESC LIMIT $p2", r => (r.GetString(0), r.GetString(1)), DeviceId, since, RecentErrors.Max),
+            (long)(Scalar(db, "SELECT COUNT(*) FROM android_sync_log WHERE device_id = $p0 AND error IS NOT NULL AND started_at >= $p1", DeviceId, since) ?? 0L));
+        return new PhoneSyncData(runs, total, last, hours, reach, on > 0 ? (double)flight / on * 100 : 0, on, unlocked, inApps, days, apps, first, newest) { Errors = errors };
     });
 }

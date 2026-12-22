@@ -276,6 +276,57 @@ public sealed class PhoneTests
         Assert.Equal(["com.example.b"], q.AppDetailFor("com.example.a", Scope.All)!.Members.Select(m => m.Key));
     }
 
+    [Fact]
+    public void RecentErrorsAreTheLastWeeksWhicheverPageIsOpen()
+    {
+        using var t = new TestDb();
+        PhoneIngest.Ingest(t.Conn, Upload(36, [new { start = T0, end = T0 + 10 * 60_000, packageName = "com.example.a" }], []));
+        void Run(string table, string device, double daysAgo, string? error) => UsageDb.Exec(t.Conn,
+            table == "sync_log"
+                ? "INSERT INTO sync_log(started_at, status, error) VALUES($at, $s, $e)"
+                : "INSERT INTO android_sync_log(device_id, source, started_at, status, error) VALUES('" + device + "', 'android-inbox', $at, $s, $e)",
+            ("$at", Time.Iso(DateTime.UtcNow.AddDays(-daysAgo))), ("$s", error is null ? "success" : "failed"), ("$e", (object?)error ?? DBNull.Value));
+        foreach (var table in new[] { "sync_log", "android_sync_log" })
+        {
+            Run(table, Device, 40, "old");
+            for (var i = 0; i < 6; i++) Run(table, Device, 6 - i * 0.1, $"e{i}");
+            for (var i = 0; i < 30; i++) Run(table, Device, 0.1, null);
+        }
+        Run("android_sync_log", "another-phone", 1, "not this phone's");
+
+        foreach (var errors in new[] { new UsageQueries(t.DbPath, null).Sync(25, 0).Errors, new PhoneQueries(t.DbPath, Device).Sync(25, 25).Errors })
+        {
+            Assert.Equal(6, errors.Total);
+            Assert.Equal(["e5", "e4", "e3", "e2", "e1"], errors.Shown.Select(e => e.Error));
+        }
+    }
+
+    [Theory]
+    [InlineData(20, false)]   // a day is never overdue
+    [InlineData(160, false)]  // ten days' reach leaves until 168 h
+    [InlineData(170, true)]
+    [InlineData(800, false)]  // over a month: put away, not failing
+    public void AnOverduePhoneIsWarnedAboutUntilItIsRetired(int hoursAgo, bool warned)
+    {
+        var now = new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc);
+        var seen = now.AddHours(-hoursAgo);
+        var phone = new PhoneDevice("id", "p", "P", "", "", "16", 36, Time.Iso(seen.AddDays(-10)), Time.Iso(seen), 0) { LastUploadUtc = Time.Iso(seen) };
+        Assert.Equal(warned, phone.OverdueHours(now) is not null);
+        Assert.Null((phone with { LastUploadUtc = null }).OverdueHours(now));
+    }
+
+    [Fact]
+    public void OnlyAppsWithAPageAreLinked()
+    {
+        using var t = new TestDb();
+        PhoneIngest.Ingest(t.Conn, Upload(36,
+            [
+                new { start = T0, end = T0 + 10 * 60_000, packageName = "com.example.a" },
+                new { start = T0 + 20 * 60_000, end = T0 + 20 * 60_000 + 5_000, packageName = "com.example.b" },
+            ], [new { start = T0, end = T0 + 30 * 60_000, kind = "screen_on" }]));
+        Assert.Equal(["com.example.a"], new PhoneQueries(t.DbPath, Device).Overview(Scope.All).Pages);
+    }
+
     [Theory]
     [InlineData("com.nothing.launcher", true)]
     [InlineData("com.miui.home", true)]

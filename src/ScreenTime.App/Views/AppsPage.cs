@@ -5,7 +5,6 @@ using ScreenTime.Core.Query;
 using ScreenTime.Core.View;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace ScreenTime.App.Views;
@@ -107,11 +106,19 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 return List(data, rise && listRise);
             }));
             return Ui.Panel("Apps",
-                (folded ? AppList.Rule + " " : "") + "Every app together sums to the active total: the sampler records exactly one foreground app at a time, so the apps partition the time rather than overlapping it.",
+                (folded ? AppList.Rule + " " : "") + Adds(ctx.State.Phone),
                 ViewToggle(redraw), apps, rise);
         }));
         return page;
     }
+
+    /// <summary>What the list adds up to: the total on the PC, never on a phone.</summary>
+    private static string Adds(PhoneDevice? phone) => phone switch
+    {
+        null => "Every app together sums to the active total: the sampler records exactly one foreground app at a time, so the apps partition the time rather than overlapping it.",
+        { ScreenEvents: true } => "Every app together comes to less than screen-on time: the lock screen, the launcher between apps and system screens hold time no app claims.",
+        _ => "Every app together can come to more than the overview's total, which counts time when two apps overlapped once.",
+    };
 
     public FrameworkElement? SearchField => _box;
 
@@ -346,14 +353,14 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
         foreach (var a in rows)
         {
-            var name = AppActions.NameCell(ctx, a.Key, a.Name, a.BaseName, a.System, a.Detailed, hidden: a.Hidden, candidates: candidates);
+            var (name, hover) = AppActions.NameCell(ctx, a.Key, a.Name, a.BaseName, a.System, a.Detailed, hidden: a.Hidden, candidates: candidates);
             if (a.Hidden) name.Opacity = 0.6;
             table.AddRow([
                 name,
                 DataTable.Cell(Format.Duration(a.Ms), weight: 600),
                 DataTable.Cell(Format.Count(a.Opens), OnyxTheme.TextDimBrush),
                 DataTable.Cell(Format.Count(a.Days), OnyxTheme.TextFaintBrush),
-            ]);
+            ], onOpen: a.Detailed ? () => ctx.Navigate(new Route(PageKind.App, a.Key)) : null, onHover: hover);
         }
         return table.Build();
     }
@@ -434,7 +441,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 foreach (var text in stack.Children.OfType<TextBlock>()) text.HorizontalAlignment = HorizontalAlignment.Left;
                 card.Tapped += (_, e) =>
                 {
-                    if (FromButton(e.OriginalSource as DependencyObject, card)) return;
+                    if (Ui.FromButton(e.OriginalSource as DependencyObject, card)) return;
                     ctx.Navigate(new Route(PageKind.App, a.Key));
                 };
             }
@@ -444,13 +451,5 @@ public sealed class AppsPage(PageContext ctx) : IPage
             return (UIElement)card;
         }).ToArray();
         return Parts.Grid(205, cards);
-    }
-
-    /// <summary>Whether a tap began on one of the card's own buttons.</summary>
-    private static bool FromButton(DependencyObject? from, DependencyObject card)
-    {
-        for (var d = from; d is not null && d != card; d = VisualTreeHelper.GetParent(d))
-            if (d is ButtonBase) return true;
-        return false;
     }
 }

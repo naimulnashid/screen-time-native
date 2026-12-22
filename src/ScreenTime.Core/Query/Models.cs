@@ -1,3 +1,4 @@
+using ScreenTime.Core.Data;
 using ScreenTime.Core.View;
 
 namespace ScreenTime.Core.Query;
@@ -69,6 +70,9 @@ public sealed record OverviewData(
 {
     /// <summary>A phone's own figures (unlocks, apps against screen-on); null for this PC.</summary>
     public PhoneFacts? Phone { get; init; }
+
+    /// <summary>The apps with a detail page, by key: what a legend entry may link to.</summary>
+    public IReadOnlySet<string> Pages { get; init; } = new HashSet<string>();
 }
 
 /// <summary>
@@ -83,6 +87,25 @@ public sealed record PhoneDevice(string Id, string Slug, string Label, string Mo
     /// headline is time in apps; 0 means the phone never said, and is read as new.
     /// </summary>
     public bool ScreenEvents => Sdk == 0 || Sdk >= 28;
+
+    /// <summary>When its last upload landed; null when none has.</summary>
+    public string? LastUploadUtc { get; init; }
+
+    /// <summary>How far back its events reached at its last sync, measured from when it looked.</summary>
+    public double? ReachHours => Time.TryParse(EventsReachUtc, out var from) && Time.TryParse(LastSeenUtc, out var seen) ? (seen - from).TotalHours : null;
+
+    /// <summary>
+    /// Is an upload overdue? The phone warns itself 48 hours before its reach
+    /// runs out; this says so a day earlier, while there is still slack.
+    /// </summary>
+    public static bool Overdue(double? hoursSince, double? reachHours) => hoursSince is { } h && reachHours is { } reach && h > Math.Max(24, reach - 72);
+
+    /// <summary>A month silent: put away rather than failing, so nothing keeps warning about it.</summary>
+    private const double RetiredHours = 30 * 24;
+
+    /// <summary>Hours since the last upload when that deserves a warning in the sidebar, else null.</summary>
+    public double? OverdueHours(DateTime nowUtc) =>
+        Time.TryParse(LastUploadUtc, out var at) && (nowUtc - at).TotalHours is var h && h < RetiredHours && Overdue(h, ReachHours) ? h : null;
 }
 
 /// <param name="ScreenEvents">False below Android 9: the headline is then time in apps, and there are no unlocks.</param>
@@ -100,7 +123,27 @@ public sealed record PhoneRun(long Id, string Source, string StartedAt, string? 
 /// <param name="ProvisionalShare">Stored screen-on still in flight at the last sync, 0-100.</param>
 public sealed record PhoneSyncData(IReadOnlyList<PhoneRun> Runs, long TotalRuns, PhoneRun? LastSuccess, double? HoursSinceSuccess,
     double? ReachHours, double ProvisionalShare, long ScreenOn, long Unlocked, long InApps, int DaysWithData, int AppCount,
-    string? FirstDate, string? LatestDate);
+    string? FirstDate, string? LatestDate)
+{
+    public RecentErrors Errors { get; init; } = RecentErrors.None;
+}
+
+/// <summary>
+/// Runs that failed in the last <see cref="Days"/> days, newest first, whichever
+/// page of the run history is open. Bounded, because they sit above that
+/// history: one from last spring would never leave.
+/// </summary>
+/// <param name="Shown">The newest few.</param>
+/// <param name="Total">How many there were.</param>
+public sealed record RecentErrors(IReadOnlyList<(string StartedAt, string Error)> Shown, long Total)
+{
+    public const int Days = 7;
+    public const int Max = 5;
+    public static readonly RecentErrors None = new([], 0);
+
+    /// <summary>The oldest instant that counts, as the run logs store one.</summary>
+    public static string Since(DateTime nowUtc) => Time.Iso(nowUtc.AddDays(-Days));
+}
 
 public sealed class AppRow
 {
@@ -173,4 +216,7 @@ public sealed record SyncData(
     KindTotals Stored,
     int DaysWithData,
     string? FirstDate,
-    string? LatestDate);
+    string? LatestDate)
+{
+    public RecentErrors Errors { get; init; } = RecentErrors.None;
+}

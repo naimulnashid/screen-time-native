@@ -105,7 +105,7 @@ public static class Placeholder
         return new SyncData(runs, 400, runs[0], 0.1, 0, new KindTotals(664 * Hour, 310 * Hour, 2 * Hour, 1400 * Hour), 100, Day(99), Day(0));
     }
 
-    private const int PageSizeRuns = Pages.PageSize;
+    private const int PageSizeRuns = Parts.RunsPageSize;
 
     public static SamplerStatus Sampler() => new(true, Time.Iso(DateTime.UtcNow), 1, Time.Iso(DateTime.UtcNow.AddHours(-3)),
         new InFlight { Kind = "app", App = "Code.exe", Ms = 4 * Minute, Start = Time.Iso(DateTime.UtcNow) });

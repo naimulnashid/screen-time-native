@@ -59,15 +59,26 @@ public static class AppIconView
     }
 
     /// <summary>A centred legend of names with their marks, as under the web's charts.</summary>
-    public static FrameworkElement Legend(IEnumerable<string> names, IReadOnlyDictionary<string, string> colors, IReadOnlyDictionary<string, AppIcon> icons)
+    /// <param name="open">What a name's click does, by its place in the list; null for one that has no page.</param>
+    public static FrameworkElement Legend(IReadOnlyList<string> names, IReadOnlyDictionary<string, string> colors, IReadOnlyDictionary<string, AppIcon> icons, Func<int, Action?>? open = null)
     {
         var wrap = new WrapPanel { HorizontalSpacing = 18, VerticalSpacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
-        foreach (var name in names)
+        for (var i = 0; i < names.Count; i++)
         {
+            var name = names[i];
             wrap.Children.Add(Ui.NameRow(name == "Other" ? SwatchOnly(AppTheme.App(colors, name), 15) : Create(name, colors, icons, 15),
-                Ui.Text(name, TextStyle.Small, 400, OnyxTheme.TextDimBrush), 7));
+                Entry(name, open?.Invoke(i)), 7));
         }
         return wrap;
+
+        // A name whose app has a page is a link to it.
+        static FrameworkElement Entry(string name, Action? go)
+        {
+            if (go is null) return Ui.Text(name, TextStyle.Small, 400, OnyxTheme.TextDimBrush);
+            var link = Ui.Link(name, go);
+            Ui.SetTip(link, $"{name} - open detail");
+            return link;
+        }
     }
 
     /// <summary>A legend entry's swatch alone (Other).</summary>

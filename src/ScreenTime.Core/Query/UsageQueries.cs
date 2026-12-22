@@ -255,8 +255,12 @@ public sealed class UsageQueries(string databasePath, string? coloursPath = null
         });
 
         return new OverviewData(first, newest, latest, days > 0 ? kinds.Active / days : 0, kinds.Active, days, appKeys.Count, kinds,
-            daily, Days.FillHours(hourly), Ranged(time), Ranged(opens));
+            daily, Days.FillHours(hourly), Ranged(time), Ranged(opens)) { Pages = WithPages(time) };
     });
+
+    /// <summary>The keys whose all-time total earns a detail page.</summary>
+    internal static HashSet<string> WithPages(IEnumerable<StackInput> time) =>
+        [.. time.GroupBy(r => r.Id).Where(g => EarnsDetailPage(g.Sum(r => r.Value))).Select(g => g.Key)];
 
     /// <summary>Active time per day across all history, for the heat map: days with data only.</summary>
     public List<(string Date, long Total)> HeatmapDays() => With(db =>
@@ -436,6 +440,10 @@ public sealed class UsageQueries(string databasePath, string? coloursPath = null
         var span = Rows(db, "SELECT MIN(local_date), MAX(local_date) FROM windows_segments WHERE kind <> 'gap'", r => (S(r, 0), S(r, 1))).First();
         var stored = span.Item1 is null ? KindTotals.Empty : Kinds(db, "0000-00-00", "9999-99-99");
         var days = span.Item1 is null ? 0 : DaysWithData(db, span.Item1, span.Item2!);
-        return new SyncData(runs, total, last, hours, failures, stored, days, span.Item1, span.Item2);
+        var since = RecentErrors.Since(DateTime.UtcNow);
+        var errors = new RecentErrors(
+            Rows(db, "SELECT started_at, error FROM sync_log WHERE error IS NOT NULL AND started_at >= $p0 ORDER BY id DESC LIMIT $p1", r => (r.GetString(0), r.GetString(1)), since, RecentErrors.Max),
+            (long)(Scalar(db, "SELECT COUNT(*) FROM sync_log WHERE error IS NOT NULL AND started_at >= $p0", since) ?? 0L));
+        return new SyncData(runs, total, last, hours, failures, stored, days, span.Item1, span.Item2) { Errors = errors };
     });
 }

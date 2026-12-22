@@ -26,11 +26,11 @@ you have added, for the demo's own apps only, and a fresh install shows each
 app's colour swatch until you add some. Each image follows your GitHub theme.
 
 <details open>
-<summary><b>Overview</b> - today, trend, activity, shape of the day, by day of week and by month, top and most opened apps by day, where the time went</summary>
+<summary><b>Overview</b> - today, trend, activity, shape of the day, by day of week and by month, apps by day as time or opens, where the time went</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-light.webp">
-  <img src="docs/screenshots/overview.webp" alt="The overview, top to bottom: today, the daily average and the all-history total; the daily trend; a six-month activity heat map; active time by hour of day; the average day by day of week and by month, side by side; top apps by day and most opened by day as stacked areas with logos in their legends and a 30-day range menu; and where the time went as a donut of active, locked, unattributed and asleep time beside a legend">
+  <img src="docs/screenshots/overview.webp" alt="The overview, top to bottom: today, the daily average and the all-history total; the daily trend; a six-month activity heat map; active time by hour of day; the average day by day of week and by month, side by side; apps by day as a stacked area with logos in its legend, a Time and Opens switch and a 30-day range menu; and where the time went as a donut of active, locked, unattributed and asleep time beside a legend">
 </picture>
 
 </details>
@@ -56,21 +56,21 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 </details>
 
 <details>
-<summary><b>App detail</b> - daily trend, then shape of the day, each as time or opens; by day of week and by month; sessions; merged paths</summary>
+<summary><b>App detail</b> - daily trend, activity, shape of the day; time or opens; by day of week and by month; sessions; merged paths</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-detail-light.webp">
-  <img src="docs/screenshots/app-detail.webp" alt="VS Code's page: total time, opens, typical and longest session; time per day with a Time and Opens switch and a 30-day range menu; time by hour of day with the same switch; its average day by day of week and by month; and the recorded path the app resolved from">
+  <img src="docs/screenshots/app-detail.webp" alt="VS Code's page: total time, opens, typical and longest session; time per day with a Time and Opens switch and a 30-day range menu; its six-month activity heat map; time by hour of day with the same switch; its average day by day of week and by month; and the recorded path the app resolved from">
 </picture>
 
 </details>
 
 <details>
-<summary><b>Sync Status</b> - the sampler, the run history, and its task</summary>
+<summary><b>Sync Status</b> - the sampler, recent errors, the run history, and its task</summary>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/sync-status-light.webp">
-  <img src="docs/screenshots/sync-status.webp" alt="The Sync Status page: the sampler running, the last save and what is stored; the run history with one failed run and its error; and the sign-in task">
+  <img src="docs/screenshots/sync-status.webp" alt="The Sync Status page: the sampler running, the last save and what is stored; the week's one failed run and its error; the run history; and the sign-in task">
 </picture>
 
 </details>
@@ -80,7 +80,7 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-overview-light.webp">
-  <img src="docs/screenshots/phone-overview.webp" alt="A phone's overview in Android green, with the device sidebar listing the laptop and the phone: today, the daily average and the all-history total of screen-on time; unlocks today, per day and in all; the daily trend; the activity heat map; screen-on by hour of day; by day of week and by month; top apps and most opened by day, with the launcher left out of opens; and a donut of time in an app against unaccounted screen-on time">
+  <img src="docs/screenshots/phone-overview.webp" alt="A phone's overview in Android green, with the device sidebar listing the laptop and the phone: today, the daily average and the all-history total of screen-on time; unlocks today, per day and in all; the daily trend; the activity heat map; screen-on by hour of day; by day of week and by month; apps by day; and a donut of time in an app against unaccounted screen-on time">
 </picture>
 
 </details>
@@ -101,7 +101,7 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 It has one theme, dark; everything shown is invented too.
 
 <p>
-  <img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Screen Time Reporter on first launch: not set up yet, usage access required with a Grant button, and the fields for the PC's address and token">
+  <img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Screen Time Reporter on first launch: not set up yet, usage access required, a Grant usage access button, and the fields for the PC's address and token">
   <img src="docs/screenshots/android-reporter-status.webp" width="32%" alt="Screen Time Reporter working: synced 12 minutes ago through the cloud inbox, every 6 hours on Wi-Fi only, on a phone that keeps ten days, with a Sync now button">
   <img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Screen Time Reporter's lower half: the cloud inbox on with the PC's key, the background sync interval from 1 hour to daily, the mobile data switch, and Full resync">
 </p>
@@ -114,23 +114,23 @@ It has one theme, dark; everything shown is invented too.
   data, and the total over all history; the daily trend, with a point on each
   day well above trend; a six-month activity heat map (Expand for the full
   history); the shape of the day by hour; the average day by day of week and by month (averages over
-  recorded days, never totals); the top apps by day and the most opened by
-  day; and **where the time went** - active, locked, unattributed,
+  recorded days, never totals); the top apps by day, by time or by opens,
+  each linked to its page; and **where the time went** - active, locked, unattributed,
   asleep.
 - **By App**: the top apps by time and by opens, and every app with its time,
   opens and days, as a table or a grid of cards, with a search over every
   app. Hide an app from this page,
   or merge one app into another. Apps with a minute or more open a detail
-  page: time or opens per day and per hour, on one switch, its average day by day of week
+  page: time or opens per day and per hour, on one switch, its own activity heat map, its average day by day of week
   and by month, the typical and the longest
   session, every recorded path merged into the app, and the apps you merged
   into it.
-- **Sync Status**: whether the sampler is recording right now, the run
-  history, and the scheduled task as Windows reports it.
+- **Sync Status**: whether the sampler is recording right now, the last
+  week's errors, the run history, and the scheduled task as Windows reports it.
 - **Android phones**, optional: phones running **Screen Time Reporter**
   ([`android/`](android), Android 8.1 or newer, no root, no dependencies)
   upload through an end-to-end encrypted cloud inbox, which this app empties
-  every 15 minutes. **Add a phone…** in the settings menu sets one up. A sidebar then lists this PC and each phone, and a phone
+  every 15 minutes. **Add a phone…** in the settings menu sets one up. A sidebar then lists this PC and each phone, with a warning mark on one that has stopped recording or reporting, and a phone
   gets the same pages: screen-on time and unlocks, its apps, how much of
   screen-on any app accounts for, and a Sync Status that says how far back
   the phone's own history reaches. A phone's headline is screen-on time, not
@@ -208,8 +208,8 @@ without the key, anything still in the inbox cannot be opened.
 
 **3. Set up each phone.** Install the `screen-time-reporter-<version>.apk`
 attached to the newest [release](https://github.com/naimulnashid/screen-time-native/releases)
-that carries one. In it, press **Grant** for usage access (Android never prompts
-for it, and without it the app can read nothing). With the phone on the same
+that carries one. In it, press **Grant usage access** (Android never prompts
+for it, and without it the app can read nothing), then **Connect to your PC**. With the phone on the same
 network as the PC and **Add a phone…** open, enter the address and token it
 shows, then press **Set up from the PC** under Cloud inbox. Both screens show the
 same key fingerprint. Press **Sync now** once, and leave it: it syncs every 6
@@ -300,7 +300,8 @@ folder). Set both, or a demo run writes into your real preferences.
   follow Windows' setting instead.
 - **Alt+1** opens this PC, **Alt+2** to **Alt+9** the phones, in the sidebar's
   order. Settings > Keyboard shortcuts lists every key.
-- **Click a Top apps bar** to open that app's page.
+- **Click a Top apps bar**, a name under Apps by day or a row of the Apps table to
+  open that app's page.
 - **This PC…** in the settings menu sets the name on the overview.
 
 The app always opens maximised.

@@ -10,8 +10,8 @@ namespace ScreenTime.App.Views;
 
 /// <summary>
 /// One app over all history: Total, Opens, Typical session, Longest; then the
-/// daily trend and the shape of the day, each switching between time and
-/// opens, Merged from, and Merged apps when the user merged any into this one.
+/// daily trend, the heat map and the shape of the day (the overview's order),
+/// the first and last switching between time and opens, Merged from, and Merged apps when the user merged any into this one.
 /// </summary>
 /// <remarks>
 /// <para>Time and opens are one chart with a Time | Opens switch (0.7.0, the
@@ -54,6 +54,16 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         _exists = true;
         _recorded = [.. _app.Daily.Select(d => (d.Date, d.Ms ?? 0))];
     }
+
+    /// <summary>The app's time on every day its device recorded: a recorded day without it is a zero, not a gap.</summary>
+    public static List<(string Date, long Total)> HeatDays(AppDetail? app, IEnumerable<(string Date, long Total)> recorded)
+    {
+        var ms = (app?.Daily ?? []).Where(d => d.Ms is not null).ToDictionary(d => d.Date, d => d.Ms!.Value);
+        return [.. recorded.Select(d => (d.Date, ms.GetValueOrDefault(d.Date)))];
+    }
+
+    /// <summary>Shorter than the overview's note, which says why a day is outlined: this one shares its line with a name.</summary>
+    public static string HeatNote(string app) => $"Time in {app} per day. Outlined days were never recorded, which is not the same as a quiet day.";
 
     public UIElement Build()
     {
@@ -137,8 +147,12 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
                 rise);
         }));
 
-        // ---- Shape of the day, right after the trend (the owner, 2026-12-16):
-        // time or opens by hour, the same switch.
+        // ---- Activity, where the overview has it
+        page.Children.Add(Ui.Panel("Activity", HeatNote(app.Name), null,
+            OverviewPage.HeatBody(ctx, HeatDays(app, _recorded), new Route(PageKind.Activity, app.Key))));
+
+        // ---- Shape of the day, after the heat map as on the overview: time
+        // or opens by hour, the same switch.
         page.Children.Add(OnyxRedrawable.Of((redraw, rise) =>
         {
             var opens = _hourMeasure == Measure.Count;

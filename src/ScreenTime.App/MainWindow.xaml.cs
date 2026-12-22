@@ -81,6 +81,7 @@ public sealed partial class MainWindow : Window
             UpdateChrome();
             Rebuild(keepScroll: true);
         };
+        state.HealthChanged += UpdateSidebar;
         UpdateChrome();
     }
 
@@ -480,11 +481,12 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_sidebarBurger, tip);
         _sidebarBurger.HorizontalAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         _devices.Children.Clear();
-        _devices.Children.Add(DeviceRow(null, _state.Device.Label, "Windows", "\uE7F8"));
-        foreach (var p in phones) _devices.Children.Add(DeviceRow(p.Id, p.Label, "Android", "\uE8EA"));
+        _devices.Children.Add(DeviceRow(null, _state.Device.Label, "Windows", "\uE7F8", _state.Problem(null)));
+        foreach (var p in phones) _devices.Children.Add(DeviceRow(p.Id, p.Label, "Android", "\uE8EA", _state.Problem(p)));
     }
 
-    private Button DeviceRow(string? phoneId, string label, string platform, string glyph)
+    /// <param name="problem">Said in the tooltip beside a warning mark; null, the normal state, shows nothing.</param>
+    private Button DeviceRow(string? phoneId, string label, string platform, string glyph, string? problem)
     {
         var active = phoneId == _state.Phone?.Id;
         var (accent, bright) = AppTheme.AccentOf(phoneId is not null);
@@ -502,11 +504,28 @@ public sealed partial class MainWindow : Window
             text.Children.Add(Ui.Text(platform, TextStyle.Caption, 400, active ? new SolidColorBrush(bright) : OnyxTheme.TextFaintBrush, selectable: false));
             row.Children.Add(text);
         }
+        UIElement content = row;
+        if (problem is not null)
+        {
+            // At the row's end, or on the icon's corner in the folded rail.
+            var mark = new FontIcon
+            {
+                Glyph = "\uE7BA",
+                FontSize = collapsed ? 11 : 15,
+                Foreground = OnyxTheme.DangerBrush,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = collapsed ? VerticalAlignment.Top : VerticalAlignment.Center,
+                Margin = collapsed ? new Thickness(0, -5, -9, 0) : new Thickness(0),
+            };
+            // The name gives the mark its room.
+            if (!collapsed && row.Children[^1] is StackPanel { Children: [TextBlock named, ..] }) named.MaxWidth = 132;
+            content = new Grid { Children = { row, mark } };
+        }
         var button = new Button
         {
-            Content = row,
+            Content = content,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+            HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : problem is null ? HorizontalAlignment.Left : HorizontalAlignment.Stretch,
             Padding = collapsed ? new Thickness(0, 9, 0, 9) : new Thickness(10, 9, 10, 9),
             CornerRadius = new CornerRadius(Ui.RadiusSmall),
             BorderThickness = new Thickness(1),
@@ -514,8 +533,8 @@ public sealed partial class MainWindow : Window
             BorderBrush = active ? new SolidColorBrush(OnyxTheme.WithAlpha(accent, OnyxTheme.IsLight ? 0.24 : 0.28)) : OnyxTheme.TransparentBrush,
         };
         if (!active) button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-        Ui.SetTip(button, $"{label} - {platform}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{label}, {platform}");
+        Ui.SetTip(button, $"{label} - {platform}{(problem is null ? "" : $" · {problem}")}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{label}, {platform}{(problem is null ? "" : $", {problem}")}");
         OnyxCursor.Hand(button);
         button.Click += async (_, _) => await ShowDeviceAsync(phoneId);
         return button;
@@ -960,7 +979,7 @@ public sealed partial class MainWindow : Window
     {
         PageKind.Apps => new AppsPage(_ctx),
         PageKind.App => new AppDetailPage(_ctx, route.AppKey ?? ""),
-        PageKind.Activity => new ActivityPage(_ctx),
+        PageKind.Activity => new ActivityPage(_ctx, route.AppKey),
         PageKind.Sync => _state.Phone is null ? new SyncPage(_ctx) : new PhoneSyncPage(_ctx),
         _ => new OverviewPage(_ctx),
     };
@@ -1053,7 +1072,7 @@ public sealed partial class MainWindow : Window
             : "Local only · no telemetry, no outbound requests";
         foreach (var (kind, tab) in _tabs)
         {
-            var active = kind == _route.Kind || (kind == PageKind.Apps && _route.Kind == PageKind.App) || (kind == PageKind.Overview && _route.Kind == PageKind.Activity);
+            var active = kind == _route.Kind || (kind == PageKind.Apps && (_route.Kind == PageKind.App || _route is { Kind: PageKind.Activity, AppKey: not null })) || (kind == PageKind.Overview && _route is { Kind: PageKind.Activity, AppKey: null });
             tab.Background = active ? OnyxTheme.AccentDimBrush : OnyxTheme.TransparentBrush;
             if (tab.Content is TextBlock text) text.Foreground = active ? OnyxTheme.AccentBrightBrush : OnyxTheme.TextDimBrush;
         }
@@ -1081,7 +1100,7 @@ public sealed partial class MainWindow : Window
         }
         var parts = spec.Split(',');
         var kind = Enum.TryParse<PageKind>(parts[0], true, out var k) ? k : PageKind.Overview;
-        var key = kind == PageKind.App && parts.Length > 2 ? parts[1] : null;
+        var key = kind is PageKind.App or PageKind.Activity && parts.Length > 2 ? parts[1] : null;
         if (_route.Kind != kind || _route.AppKey != key)
         {
             Navigate(new Route(kind, key));

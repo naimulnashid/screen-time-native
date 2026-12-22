@@ -20,7 +20,7 @@ namespace ScreenTime.App.Views;
 /// </remarks>
 public sealed class PhoneSyncPage(PageContext ctx) : IPage
 {
-    private const int PageSize = Pages.PageSize;
+    private const int PageSize = Parts.RunsPageSize;
     private PhoneSyncData? _data;
     private int _page = 1;
 
@@ -52,6 +52,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         var cards = Parts.Grid(300, ReachCard(data), LastCard(data), StoredCard(data, device));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
+        if (Parts.RecentErrors(data.Errors) is { } errors) page.Children.Add(errors);
         page.Children.Add(RunsPanel(data));
         return page;
     }
@@ -65,9 +66,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
 
     private static Border LastCard(PhoneSyncData data)
     {
-        // The phone warns itself 48 hours before its reach runs out; this
-        // page says so a day earlier than that, while there is still slack.
-        var stale = data.HoursSinceSuccess is { } h && data.ReachHours is { } reach && h > Math.Max(24, reach - 72);
+        var stale = PhoneDevice.Overdue(data.HoursSinceSuccess, data.ReachHours);
         var value = Ui.Text(data.HoursSinceSuccess is { } hours ? Format.Relative(hours) : "never", TextStyle.Stat, 650, stale ? OnyxTheme.DangerBrush : OnyxTheme.AccentBrightBrush, -0.035);
         var sub = data.LastSuccess is { } ls
             ? $"Sent {Format.DateTimeLocal(ls.StartedAt)}{(ls.Source == "android-inbox" && ls.FinishedAt is { } f ? $", landed {Format.DateTimeLocal(f)}" : "")}."
@@ -119,8 +118,6 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
 
     private Border RunsPanel(PhoneSyncData data)
     {
-        UIElement? aside = null;
-
         var table = new DataTable([
             new("Sent"), new("Status", Left: true), new("Stored"), new("Rejected"), new("Took", Optional: true), new("Backup", Left: true),
         ]) { RowPadding = 11 };
@@ -158,26 +155,8 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
             body.Children.Add(pager);
         }
 
-        var errors = data.Runs.Where(r => r.Error is not null).Take(5).ToList();
-        if (errors.Count > 0)
-        {
-            var box = new StackPanel { Margin = new Thickness(0, 22, 0, 0), Spacing = 6 };
-            var head = Parts.StatLabel("Recent errors");
-            head.Margin = new Thickness(0, 0, 0, 4);
-            box.Children.Add(head);
-            foreach (var r in errors)
-            {
-                var line = Ui.Text("", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
-                line.FontFamily = OnyxFonts.Mono;
-                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.DateTimeLocal(r.StartedAt), Foreground = OnyxTheme.TextDimBrush });
-                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " — " + r.Error });
-                box.Children.Add(new Border { Background = OnyxTheme.DangerDimBrush, CornerRadius = new CornerRadius(Ui.RadiusSmall), Padding = new Thickness(13, 10, 13, 10), Child = line });
-            }
-            body.Children.Add(box);
-        }
-
         return Ui.Panel("Run history",
             "Newest first, this phone's uploads only. Sent is when the phone sent it; an upload through the inbox lands when this PC next empties it.",
-            aside, body);
+            null, body);
     }
 }

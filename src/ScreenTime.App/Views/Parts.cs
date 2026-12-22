@@ -218,6 +218,29 @@ public static class Parts
         return alert;
     }
 
+    /// <summary>A page of the two run histories: the shorter page the rulebook lets a run log use (components, "Pager").</summary>
+    public const int RunsPageSize = 25;
+
+    /// <summary>
+    /// Failed runs of the last week, over the run history rather than under
+    /// it, where a page of successes hid them. Null when there are none.
+    /// </summary>
+    public static Border? RecentErrors(RecentErrors errors)
+    {
+        if (errors.Shown.Count == 0) return null;
+        var box = new StackPanel { Spacing = 6 };
+        foreach (var (at, error) in errors.Shown)
+        {
+            var line = Ui.Text("", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);
+            line.FontFamily = OnyxFonts.Mono;
+            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Format.DateTimeLocal(at), Foreground = OnyxTheme.TextDimBrush });
+            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " — " + error });
+            box.Children.Add(new Border { Background = OnyxTheme.DangerDimBrush, CornerRadius = new CornerRadius(Ui.RadiusSmall), Padding = new Thickness(13, 10, 13, 10), Child = line });
+        }
+        var days = $"Last {Core.Query.RecentErrors.Days} days";
+        return Ui.Panel("Recent errors", errors.Total > errors.Shown.Count ? $"{days}, the newest {errors.Shown.Count} of {Format.Count(errors.Total)}." : $"{days}.", null, box);
+    }
+
     /// <summary>The centred "nothing here" message, with an optional action.</summary>
     public static StackPanel Empty(string title, string body, UIElement? action = null, string? code = null)
     {
