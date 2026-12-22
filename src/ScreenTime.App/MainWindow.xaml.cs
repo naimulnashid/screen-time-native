@@ -221,6 +221,15 @@ public sealed partial class MainWindow : Window
         main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetColumn(main, 1);
         shell.Children.Add(main);
+        // The shell's own width, so page zoom counts as a narrower window.
+        shell.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < SidebarNeeds;
+            if (narrow == _narrow) return;
+            _narrow = narrow;
+            _openWhileNarrow = false;
+            UpdateSidebar();
+        };
         // Everything below the title bar zooms, as a browser zooms the page and
         // not its own chrome. See Controls/ZoomBox.
         _zoomBox = new ZoomBox(shell) { Zoom = Zoom.Level };
@@ -405,6 +414,14 @@ public sealed partial class MainWindow : Window
 
     /* ------------------------------------------------------------ Sidebar */
 
+    /// <summary>Below this width the open sidebar leaves the page too little room, so it folds to its rail.</summary>
+    private const double SidebarNeeds = 1000;
+
+    private bool _narrow;
+    private bool _openWhileNarrow;
+
+    private bool SidebarFolded => _narrow ? !_openWhileNarrow : _settings.SidebarCollapsed;
+
     private Border BuildSidebar()
     {
         var stack = new StackPanel { Padding = new Thickness(10, 14, 10, 10) };
@@ -425,8 +442,13 @@ public sealed partial class MainWindow : Window
         OnyxCursor.Hand(burger);
         burger.Click += (_, _) =>
         {
-            _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
-            _settings.Save();
+            // In a narrow window the rail opens for now; the remembered choice is a wide window's.
+            if (_narrow) _openWhileNarrow = !_openWhileNarrow;
+            else
+            {
+                _settings.SidebarCollapsed = !_settings.SidebarCollapsed;
+                _settings.Save();
+            }
             UpdateSidebar();
         };
         stack.Children.Add(burger);
@@ -451,7 +473,7 @@ public sealed partial class MainWindow : Window
     {
         var phones = _state.Phones;
         _sidebar.Visibility = phones.Count > 0 && _state.DataDir is not null ? Visibility.Visible : Visibility.Collapsed;
-        var collapsed = _settings.SidebarCollapsed;
+        var collapsed = SidebarFolded;
         _sidebar.Width = collapsed ? 62 : 232;
         var tip = collapsed ? "Expand sidebar" : "Collapse sidebar";
         ToolTipService.SetToolTip(_sidebarBurger, tip);
@@ -466,7 +488,7 @@ public sealed partial class MainWindow : Window
     {
         var active = phoneId == _state.Phone?.Id;
         var (accent, bright) = AppTheme.AccentOf(phoneId is not null);
-        var collapsed = _settings.SidebarCollapsed;
+        var collapsed = SidebarFolded;
         Brush ink = active ? new SolidColorBrush(bright) : OnyxTheme.TextDimBrush;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11 };
         row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 19, Foreground = ink, VerticalAlignment = VerticalAlignment.Center });

@@ -8,10 +8,11 @@ namespace ScreenTime.App.Controls;
 /// <summary>
 /// A column: its header, an optional info tip, a width, which side it aligns
 /// to (text left, figures right, by default the first column only is left),
-/// and for a sortable column the click and whether it is the sorted one.
+/// and for a sortable column the click and whether it is the sorted one. An
+/// <paramref name="Optional"/> column steps aside while the table is narrow.
 /// </summary>
 public sealed record Column(string Header, (string Label, string Text)? Tip = null, double? Width = null, bool? Left = null,
-    Action? OnSort = null, string? SortMark = null)
+    Action? OnSort = null, string? SortMark = null, bool Optional = false)
 {
     public bool IsLeft(int index) => Left ?? index == 0;
 }
@@ -43,6 +44,25 @@ public sealed class DataTable
             });
         }
         AddHeader();
+        if (_columns.Any(c => c.Optional)) _grid.SizeChanged += (_, e) => Fit(e.NewSize.Width < Narrow);
+    }
+
+    /// <summary>Under this width the optional columns go, so the first keeps its text.</summary>
+    private const double Narrow = 640;
+
+    private bool _fitted;
+
+    private void Fit(bool narrow)
+    {
+        if (narrow == _fitted) return;
+        _fitted = narrow;
+        for (var i = 0; i < _columns.Count; i++)
+        {
+            if (!_columns[i].Optional) continue;
+            _grid.ColumnDefinitions[i].Width = narrow ? new GridLength(0) : _columns[i].Width is { } w ? new GridLength(w) : GridLength.Auto;
+            foreach (var cell in _grid.Children.OfType<FrameworkElement>().Where(c => Grid.GetColumn(c) == i))
+                cell.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        }
     }
 
     private void AddHeader()

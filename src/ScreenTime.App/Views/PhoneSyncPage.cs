@@ -122,7 +122,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         UIElement? aside = null;
 
         var table = new DataTable([
-            new("Sent"), new("Status", Left: true), new("Stored"), new("Rejected"), new("Took"), new("Backup", Left: true),
+            new("Sent"), new("Status", Left: true), new("Stored"), new("Rejected"), new("Took", Optional: true), new("Backup", Left: true),
         ]) { RowPadding = 11 };
         foreach (var r in data.Runs)
         {

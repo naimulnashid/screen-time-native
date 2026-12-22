@@ -159,7 +159,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
         UIElement? aside = null;
 
         var table = new DataTable([
-            new("Started"), new("Status", Left: true), new("Spans"), new("New"), new("Already saved"), new("Took"), new("Backup", Left: true),
+            new("Started"), new("Status", Left: true), new("Spans"), new("New"), new("Already saved", Optional: true), new("Took", Optional: true), new("Backup", Left: true),
         ]) { RowPadding = 11 };
         foreach (var r in data.Runs)
         {
@@ -216,7 +216,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
     /// <summary>The one scheduled task, as Windows reports it.</summary>
     private Border TaskPanel()
     {
-        var table = new DataTable([new("Task"), new("Runs as", Left: true), new("Started"), new("State"), new("Last result")]) { RowPadding = 11 };
+        var table = new DataTable([new("Task"), new("Runs as", Left: true, Optional: true), new("Started"), new("State"), new("Last result")]) { RowPadding = 11 };
         if (_task is not { Exists: true })
         {
             table.AddRow([DataTable.Cell(ScheduledTasks.SamplerTask, numeric: false), DataTable.Cell("you, not elevated", OnyxTheme.TextDimBrush, numeric: false), DataTable.Cell("not registered", OnyxTheme.DangerBrush), null, null]);

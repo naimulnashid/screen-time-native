@@ -194,7 +194,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var split = new Grid { ColumnSpacing = 40 };
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        split.Children.Add(Donut(values, [.. text.Select(t => t.Label)], fills, Format.Duration(screenOn), "screen on"));
+        var donut = Donut(values, [.. text.Select(t => t.Label)], fills, Format.Duration(screenOn), "screen on");
+        split.Children.Add(donut);
 
         var legend = new Grid { ColumnSpacing = 19, VerticalAlignment = VerticalAlignment.Center };
         legend.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -232,7 +233,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         split.Children.Add(legend);
 
         var body = new StackPanel();
-        body.Children.Add(split);
+        body.Children.Add(Ui.StackWhenNarrow(split, donut, legend, 620, 12));
         var ratio = screenOn > 0 ? (double)inApp / screenOn : 0;
         var note = Parts.Note($"Per-app time never adds up to screen-on time, and that is expected: the lock screen, the launcher between apps and system screens all hold time no app claims. Measured here at {ratio:0.00}x. The headline above therefore comes from screen-on events, never from summing the apps.");
         note.Margin = new Thickness(0, 16, 0, 0);
@@ -361,7 +362,8 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var split = new Grid { ColumnSpacing = 40 };
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        split.Children.Add(Donut(values, [.. KindText.Select(t => t.Label)], fills, Format.Duration(k.Active), "active"));
+        var donut = Donut(values, [.. KindText.Select(t => t.Label)], fills, Format.Duration(k.Active), "active");
+        split.Children.Add(donut);
 
         var legend = new Grid { ColumnSpacing = 19, VerticalAlignment = VerticalAlignment.Center };
         legend.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -399,7 +401,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         split.Children.Add(legend);
 
         var body = new Microsoft.UI.Xaml.Controls.StackPanel();
-        body.Children.Add(split);
+        body.Children.Add(Ui.StackWhenNarrow(split, donut, legend, 620, 12));
         if (k.UnknownShare >= 10)
         {
             var warn = Ui.Text($"{Format.Percent(k.UnknownShare)} of tracked time is unattributed - the sampler saw no foreground window and declined to guess. A large or growing share means it is not seeing the desktop properly, not that the machine was idle.", TextStyle.Small, 400, OnyxTheme.DangerBrush, wrap: true);

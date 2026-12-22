@@ -298,7 +298,8 @@ public static class Parts
         grid.Children.Add(weekday);
         Microsoft.UI.Xaml.Controls.Grid.SetColumn(month, 1);
         grid.Children.Add(month);
-        return grid;
+        // The panels carry their own bottom margin, so stacked they need no gap.
+        return Ui.StackWhenNarrow(grid, weekday, month, 680, 0);
     }
 
     /// <summary>A mono cell (dates in the run table, recorded paths).</summary>
