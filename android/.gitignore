@@ -1,0 +1,9 @@
+# local.properties and keystore.properties name this machine's SDK and hold the
+# signing passwords; see app/build.gradle.kts.
+build/
+.gradle/
+local.properties
+*.apk
+*.keystore
+*.jks
+keystore.properties

@@ -42,12 +42,12 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         var page = new StackPanel();
         page.Children.Add(Parts.PageHead("Sync Status", "The phone uploads on its own schedule, through the cloud inbox; this PC empties it every 15 minutes."));
 
-        // A phone still posting to the web dashboard's LAN address never reaches
-        // this app: its newest upload says which way it came.
+        // A phone whose newest upload was a direct post (imported history) has
+        // no inbox set up, so nothing new from it can reach this app.
         if (data.Runs.FirstOrDefault(r => r.Status == "success") is { Source: "android-events" })
-            page.Children.Add(Parts.Alert("This phone posts straight to the web dashboard",
-                "Its uploads go to the web dashboard's address on this network, not to the cloud inbox, so this app receives nothing new from it.",
-                "On the phone, open Screen Time Reporter and use Set up cloud inbox once, while the web dashboard is running."));
+            page.Children.Add(Parts.Alert("This phone does not use the cloud inbox",
+                "Its last upload went straight to the web dashboard, so this app receives nothing new from it.",
+                "Open Add a phone… in the settings menu here, then press Set up under Cloud inbox in Screen Time Reporter on the phone."));
 
         var cards = Parts.Grid(300, ReachCard(data), LastCard(data), StoredCard(data, device));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
@@ -130,7 +130,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
             sent.Children.Add(Parts.MonoCell(Format.DateTimeLocal(r.StartedAt), OnyxTheme.TextBrush));
             sent.Children.Add(Ui.Text(r.Source == "android-inbox"
                 ? r.FinishedAt is { } f ? $"via inbox · landed {Format.DateTimeLocal(f)}" : "via inbox"
-                : "straight to the web dashboard", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
+                : "sent directly", TextStyle.Caption, 400, OnyxTheme.TextFaintBrush));
             var status = Ui.Badge(r.Status, r.Status == "success" ? Ui.BadgeKind.Ok : r.Status == "failed" ? Ui.BadgeKind.Bad : Ui.BadgeKind.Plain);
             table.AddRow([
                 sent,

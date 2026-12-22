@@ -36,6 +36,7 @@ public static class Program
                 "import-android" => ImportAndroid(rest),
                 "phones" => Phones(rest),
                 "inbox" => InboxCommand(rest),
+                "merge-phone" => MergePhone(rest),
                 "names" => Names(rest),
                 "demo-data" => DemoCommand.Run(rest),
                 "where" => Where(),
@@ -71,8 +72,16 @@ public static class Program
                 Each phone's figures, for comparing with the web dashboard.
             screentime inbox --url <https://...> --key <inbox-key.pem> [--tokens <json>]
                 Point this PC at the phones' cloud inbox (tokens default to inbox-tokens.json beside the key).
+            screentime inbox --create --url <https://...> --dir <folder>
+                Create this PC's key and tokens there, and point the app at them. Prints the SQL to register them.
+            screentime inbox --sql
+                That SQL again (SHA-256 digests only).
+            screentime inbox --pair [--port 7844] [--address 127.0.0.1]
+                Answer a phone's "Set up" over the home network until Ctrl+C, as Add a phone does.
             screentime inbox --drain [--dry-run] [--retry-failed]
                 Empty the inbox now, as every save does.
+            screentime merge-phone [--from <old slug or id> --into <new slug or id> [--apply]]
+                Fold a reinstalled phone app's old history into its new entry. Lists the phones without arguments.
             screentime names
                 Every recorded identity resolved, and any two apps sharing a display name.
             screentime demo-data <dir> [--logos <logos dir>]
@@ -276,6 +285,22 @@ public static class Program
             Console.WriteLine($"landed {r.Landed}, failed {r.Failed}, {r.RowsWritten} segments written, backup {r.BackupStatus ?? "not needed"}");
             return r.Failed > 0 ? 1 : 0;
         }
+        if (Flag(args, "create"))
+        {
+            if (settings.Inbox is { IsSet: true } old)
+                throw new InvalidOperationException($"an inbox is already set, with its key at {old.KeyPath}. A new key means setting every phone up again; to do that, remove Inbox from settings.json first.");
+            var made = InboxSetup.Create(Arg(args, "url") ?? throw new ArgumentException("--url <https://...> is required"),
+                Arg(args, "dir") ?? InboxSetup.SuggestedDir(dir), dir, AppPaths.ReadLocation().AllowSystemDrive);
+            settings.Inbox = made;
+            settings.Save(dir);
+            Console.WriteLine($"key and tokens in {Path.GetDirectoryName(made.KeyPath)}. Back them up.\n\nRun this in the Supabase project's SQL editor:\n");
+            return PrintSql(made);
+        }
+        if (Flag(args, "sql") || Flag(args, "pair"))
+        {
+            if (settings.Inbox is not { IsSet: true } set) throw new InvalidOperationException("no inbox is set; run screentime inbox --create first");
+            return Flag(args, "sql") ? PrintSql(set) : Pair(set, int.Parse(Arg(args, "port") ?? $"{PairingServer.DefaultPort}", CultureInfo.InvariantCulture), Arg(args, "address"));
+        }
         var url = Arg(args, "url") ?? throw new ArgumentException("--url <https://...> is required");
         var key = Arg(args, "key") ?? throw new ArgumentException("--key <inbox-key.pem> is required");
         if (!url.StartsWith("https://", StringComparison.Ordinal)) throw new ArgumentException("the inbox address must be https://");
@@ -288,6 +313,56 @@ public static class Program
         settings.Inbox = next;
         settings.Save(dir);
         Console.WriteLine($"inbox    : {next.Url} (emptied with every save and on Sync now)");
+        return 0;
+    }
+
+    private static int PrintSql(InboxSettings cfg)
+    {
+        var (drain, ingest) = Inbox.LoadTokens(cfg);
+        Console.WriteLine(InboxSetup.Sql(drain, ingest));
+        return 0;
+    }
+
+    private static int Pair(InboxSettings cfg, int port, string? address)
+    {
+        using var server = PairingServer.Start(cfg, port, address is null ? null : System.Net.IPAddress.Parse(address));
+        server.Answered += r => Console.WriteLine($"{DateTime.Now:HH:mm:ss} {r}");
+        foreach (var a in address is null ? PairingServer.LanAddresses() : [address]) Console.WriteLine($"address : http://{a}:{server.Port}");
+        Console.WriteLine($"token   : ingestToken in {cfg.ResolvedTokensPath}\nPC key  : {server.Fingerprint}\nWaiting for the phone. Ctrl+C to stop.");
+        Thread.Sleep(Timeout.Infinite);
+        return 0;
+    }
+
+    /// <summary>Lists the phones, shows what a merge would move, or merges after a backup.</summary>
+    private static int MergePhone(string[] args)
+    {
+        var dir = RequireDataDir();
+        var apply = Flag(args, "apply");
+        using var db = apply ? UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.AllowSystemDrive) : UsageDb.OpenRead(AppPaths.DatabasePath(dir));
+        if (Arg(args, "from") is not { } from || Arg(args, "into") is not { } into)
+        {
+            foreach (var p in PhoneMerge.Phones(db)) Console.WriteLine($"{p.Slug,-28} {p.Id}  {p.Label}  {p.FirstSeen[..10]} to {p.LastSeen[..10]}");
+            Console.WriteLine("Pass --from <old> --into <new> to see a merge; add --apply to write it.");
+            return 0;
+        }
+        var plan = PhoneMerge.Plan(db, from, into);
+        foreach (var t in plan.Tables) Console.WriteLine($"{t.Table,-18} move {t.Moves}{(t.Drops > 0 ? $", drop {t.Drops} the new entry has its own reading of" : "")}");
+        if (plan.SharedDays.Count > 0)
+        {
+            // They should agree closely. A large gap means this is not the same history.
+            Console.WriteLine($"{plan.Measure} on the days both hold (the first and last are partial):");
+            foreach (var d in plan.SharedDays) Console.WriteLine($"  {d.Date}  old {Format.Duration(d.OldMs),8}  new {Format.Duration(d.NewMs),8}");
+        }
+        if (!apply)
+        {
+            Console.WriteLine("Dry run. Add --apply to merge.");
+            return 0;
+        }
+        var safety = Path.Combine(dir, $"screen-time.pre-merge-{DateTime.Now:yyyyMMdd-HHmmss}.db");
+        if (UsageDb.Backup(db, safety) is var status and not "ok") throw new InvalidOperationException($"backup {status}; nothing merged");
+        PhoneMerge.Merge(db, plan);
+        UsageDb.Checkpoint(db);
+        Console.WriteLine($"merged. Before it: {safety}. Regular backup: {UsageDb.Backup(db, AppPaths.BackupPath(dir))}");
         return 0;
     }
 

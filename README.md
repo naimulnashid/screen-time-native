@@ -1,4 +1,4 @@
-# Screen Time (native)
+# <img src="src/ScreenTime.App/Assets/app-icon.svg" alt="Screen Time app icon: a clock on a dark tile" width="40" height="40" align="absmiddle"> Screen Time (native)
 
 [![CI](https://github.com/naimulnashid/screen-time-native/actions/workflows/ci.yml/badge.svg)](https://github.com/naimulnashid/screen-time-native/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/naimulnashid/screen-time-native)](https://github.com/naimulnashid/screen-time-native/releases/latest)
@@ -8,50 +8,15 @@ A native Windows app that keeps a **permanent history of which app you were
 using on this PC, and for how long**. Windows keeps no lasting record of it,
 and a Windows reset would erase one if it did. This app records the
 foreground window every two seconds into a database on another drive, so the
-history survives.
+history survives. **It never records window titles**: which app, and for how
+long, nothing more.
 
-Built with WinUI 3 on .NET 10, on the Onyx design system. A native port of the laptop side of the
-[Screen Time Dashboard](https://github.com/naimulnashid/screen-time-tracker)
-web app, sharing its design and its rules but no code. Local only: no server,
-no account, and no network calls unless you connect Android phones through
-their encrypted cloud inbox. **It never records window titles** - which app,
-and for how long, nothing more.
+Built with WinUI 3 on .NET 10. Local only: no server, no account, and no
+network calls unless you connect Android phones. For those, this repository
+also holds **Screen Time Reporter**, a small Android app that sends a phone's
+own screen time here through an encrypted cloud inbox.
 
 > **Status:** in active development, built for my own setup. Updates can change the database format, so back up the data folder before updating. It needs a data folder off the Windows drive (by default `D:\PersistentData\screen-time-native`).
-
-## What it shows
-
-- **Overview**: today (or the latest day), the daily average over days with
-  data, and the total over all history; the daily trend, with a point on each
-  day well above trend; a six-month activity heat map (Expand for the full
-  history); the shape of the day by hour; the average day by day of week and by month (averages over
-  recorded days, never totals); the top apps by day and the most opened by
-  day; and **where the time went** - active, locked, unattributed,
-  asleep.
-- **By App**: the top apps by time and by opens, and every app with its time,
-  opens and days, as a table or a grid of cards, with a search over every
-  app. Hide an app from this page,
-  or merge one app into another. Apps with a minute or more open a detail
-  page: time or opens per day and per hour, on one switch, its average day by day of week
-  and by month, the typical and the longest
-  session, every recorded path merged into the app, and the apps you merged
-  into it.
-- **Sync Status**: whether the sampler is recording right now, the run
-  history, and the scheduled task as Windows reports it.
-- **Android phones**, optional: phones running the web project's
-  [Android reporter](https://github.com/naimulnashid/screen-time-tracker/tree/main/android)
-  upload through an end-to-end encrypted cloud inbox, which this app empties
-  every 15 minutes. A sidebar then lists this PC and each phone, and a phone
-  gets the same pages: screen-on time and unlocks, its apps, how much of
-  screen-on any app accounts for, and a Sync Status that says how far back
-  the phone's own history reaches. A phone's headline is screen-on time, not
-  the sum of its apps, which cover only about three quarters of it.
-
-Every page covers all history. The day-by-day charts and By day of week
-each carry their own range menu (7d / 30d / 90d / All), opening on 30 days.
-
-An **open** is a visit, not a focus event: alt-tabbing away and straight back
-is one open, and leaving for another app and returning is two.
 
 ## Screenshots
 
@@ -130,7 +95,54 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 
 </details>
 
-## Install
+<details>
+<summary><b>Screen Time Reporter</b> - the app on the phone: first launch, syncing on its own, and its settings</summary>
+
+It has one theme, dark; everything shown is invented too.
+
+<p>
+  <img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Screen Time Reporter on first launch: not set up yet, usage access required with a Grant button, and the fields for the PC's address and token">
+  <img src="docs/screenshots/android-reporter-status.webp" width="32%" alt="Screen Time Reporter working: synced 12 minutes ago through the cloud inbox, every 6 hours on Wi-Fi only, on a phone that keeps ten days, with a Sync now button">
+  <img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Screen Time Reporter's lower half: the cloud inbox on with the PC's key, the background sync interval from 1 hour to daily, the mobile data switch, and Full resync">
+</p>
+
+</details>
+
+## Features
+
+- **Overview**: today (or the latest day), the daily average over days with
+  data, and the total over all history; the daily trend, with a point on each
+  day well above trend; a six-month activity heat map (Expand for the full
+  history); the shape of the day by hour; the average day by day of week and by month (averages over
+  recorded days, never totals); the top apps by day and the most opened by
+  day; and **where the time went** - active, locked, unattributed,
+  asleep.
+- **By App**: the top apps by time and by opens, and every app with its time,
+  opens and days, as a table or a grid of cards, with a search over every
+  app. Hide an app from this page,
+  or merge one app into another. Apps with a minute or more open a detail
+  page: time or opens per day and per hour, on one switch, its average day by day of week
+  and by month, the typical and the longest
+  session, every recorded path merged into the app, and the apps you merged
+  into it.
+- **Sync Status**: whether the sampler is recording right now, the run
+  history, and the scheduled task as Windows reports it.
+- **Android phones**, optional: phones running **Screen Time Reporter**
+  ([`android/`](android), Android 8.1 or newer, no root, no dependencies)
+  upload through an end-to-end encrypted cloud inbox, which this app empties
+  every 15 minutes. **Add a phone…** in the settings menu sets one up. A sidebar then lists this PC and each phone, and a phone
+  gets the same pages: screen-on time and unlocks, its apps, how much of
+  screen-on any app accounts for, and a Sync Status that says how far back
+  the phone's own history reaches. A phone's headline is screen-on time, not
+  the sum of its apps, which cover only about three quarters of it.
+
+Every page covers all history. The day-by-day charts and By day of week
+each carry their own range menu (7d / 30d / 90d / All), opening on 30 days.
+
+An **open** is a visit, not a focus event: alt-tabbing away and straight back
+is one open, and leaving for another app and returning is two.
+
+## Installation and getting started
 
 Windows 10 (version 2004 or later) or Windows 11, x64.
 
@@ -166,37 +178,94 @@ is never deleted.
 **After a Windows reset**, reinstall with `-DataDir` pointing at the same
 folder. Everything recorded before the reset is still there.
 
-**Phones** (optional) need the inbox's address and this PC's key, set once
-from the CLI:
+### Add an Android phone (optional)
+
+Android keeps about ten days of per-app detail (some phones under six), and only
+an app on the phone can read it. **Screen Time Reporter** does, and sends it to
+this PC through a **cloud inbox**, so the phone can report from any network and
+while the PC is off.
+
+**The inbox cannot read what it holds.** The phone seals each upload to a key
+only this PC has (P-256 ECDH, AES-256-GCM) and mixes a token into the key
+derivation, so the inbox cannot forge one either. It sees an upload's size, its
+time and the phone's random id.
+
+**1. Create the inbox, once.** It is one Edge Function and two tables on
+[Supabase](https://supabase.com/)'s free tier. Create a project, run
+`supabase/migrations/*.sql` in order in its SQL editor, then deploy the function
+with JWT verification off (it checks its own tokens):
+
+```bash
+supabase functions deploy inbox --no-verify-jwt
+```
+
+**2. Connect this PC, once.** In the app, open the settings menu, **Add a
+phone…**, and enter the inbox's address
+(`https://<project>.supabase.co/functions/v1/inbox/screen-time`). The app creates
+this PC's key and tokens in a folder of their own, then gives you a line of SQL to
+run in the same editor; it holds SHA-256 digests only. **Back that folder up**:
+without the key, anything still in the inbox cannot be opened.
+
+**3. Set up each phone.** Install the `screen-time-reporter-<version>.apk`
+attached to the newest [release](https://github.com/naimulnashid/screen-time-native/releases)
+that carries one. In it, press **Grant** for usage access (Android never prompts
+for it, and without it the app can read nothing). With the phone on the same
+network as the PC and **Add a phone…** open, enter the address and token it
+shows, then press **Set up from the PC** under Cloud inbox. Both screens show the
+same key fingerprint. Press **Sync now** once, and leave it: it syncs every 6
+hours on unmetered networks, both adjustable, and warns on the phone before
+unsent history is due to be deleted.
+
+The window answers the phone only while it is open. If the phone cannot reach
+the PC, allow Screen Time through Windows Firewall on **private** networks.
+
+- **Below Android 9** a phone records no screen-on or unlock events, so its
+  headline is the time spent in apps, and says so.
+- **Xiaomi's MIUI** refuses `adb install` unless Developer options → **Install
+  via USB** is on; copying the APK over and opening it in the file manager works.
+- **Uninstalling the app** forgets the phone's id, so a reinstalled one appears
+  as a second phone. After it has synced once, `screentime merge-phone` lists the
+  phones, shows what a merge would do, and folds the old one into the new.
+
+## Configuration
+
+No configuration file is needed; everything below has a default.
+
+**The data folder** (`-DataDir` at install, or the folder chosen on first run)
+holds everything that must survive a reset:
+
+| Path | What it is |
+|---|---|
+| `live\screen-time.db` | The working SQLite database. |
+| `screen-time.db` | A consistent backup, rewritten at most hourly. **Restore from this one.** |
+| `logos\` | App logos, named after the app (`VS Code.svg`). A phone's are in `logos\<phone>\`, for example `logos\pixel-8\`. |
+| `colours.json` | Brand colours beyond the built-in ones, app name to hex. A phone's are `colours.<phone>.json`. |
+| `settings.json` | `DeviceLabel` (the name on the overview), set from **This PC…** in the settings menu; and `Inbox`, the phones' cloud inbox, set by **Add a phone…**. |
+
+**The local folder**, `%LOCALAPPDATA%\Screen Time Native`, holds what is cheap
+to lose:
+
+| Path | What it is |
+|---|---|
+| `location.json` | Which data folder to use. `Install.ps1` writes it. |
+| `app-settings.json` | Theme, zoom, By App's table or grid, tray and notification choices. |
+| `sampler\` | What was recorded since the last save, at most 15 minutes, and the sampler's heartbeat. |
+| `logs\` | The sampler's log. |
+
+**The phones' key folder** (optional, by default `ScreenTimeNative-keys` at the root
+of the data folder's drive) holds `inbox-key.pem` and `inbox-tokens.json`. It is
+kept out of the data folder, which is meant to be synced to a cloud, and only
+you can read it. An existing key is connected from the CLI:
 
 ```powershell
 screentime inbox --url https://<project>.supabase.co/functions/v1/inbox/screen-time --key D:\keys\inbox-key.pem
 ```
 
-The tokens go in `inbox-tokens.json` beside the key, `{"drainToken": "...",
-"ingestToken": "..."}`; keep the key and tokens out of the synced data
-folder. `screentime import-android --db <web dashboard database>` copies the
-web dashboard's phone history in once. A phone's logos go in
-`logos\<phone>\`, for example `logos\pixel-8\`.
+Two environment variables move both folders, for demo or test runs:
+`SCREENTIME_DATA_DIR` (the data folder) and `SCREENTIME_LOCAL_DIR` (the local
+folder). Set both, or a demo run writes into your real preferences.
 
-## How recording works
-
-- **Screen Time Native Sampler** starts at every sign-in, as you, unelevated
-  and without a window. Every two seconds it asks Windows which window is in
-  front and whether the session is locked, and writes each span to a small
-  file when the foreground changes. Every 15 minutes it saves those spans into
-  the database and, at most hourly, writes a backup beside it.
-- **A sleep is not usage.** When the clock jumps (the PC slept), the span
-  ends at the last sample and the sleep is recorded as such. If the sampler is
-  killed - Windows signs out before hibernating - the next start recovers its
-  last span from its heartbeat.
-- **Locked is not active.** The lock screen counts as locked, never as an app;
-  a moment with no foreground window at all is shown as unattributed rather
-  than guessed at.
-- Store apps all run inside one host process; the sampler looks past it to the
-  app itself, and flags the rare case it cannot.
-
-## Using it
+## Usage
 
 - **Zoom** like a browser: **Ctrl+Plus**, **Ctrl+Minus**, **Ctrl+mouse wheel**,
   **Ctrl+0** to reset (50 % to 200 %, remembered). Also in the settings menu.
@@ -236,7 +305,75 @@ web dashboard's phone history in once. A phone's logos go in
 
 The app always opens maximised.
 
+## Tech stack and architecture
+
+- **App**: WinUI 3 (Windows App SDK) on .NET 10, built in code rather than XAML,
+  on the Onyx design system. H.NotifyIcon for the tray, Svg.Skia for SVG logos,
+  Geist for type. One exe runs as separate processes: the sampler (`--sample`),
+  the tray icon, which never loads WinUI, and the window (`--dashboard`).
+- **Core**: Win32 for the foreground window and the lock state; SQLite
+  (Microsoft.Data.Sqlite) for the history.
+- **CLI**: `screentime`, for the sampler, a report, phones, the demo history and
+  checks.
+- **Phone app** (`android/`): Kotlin on Android's public `UsageStatsManager`,
+  with no dependencies at all. **Inbox** (`supabase/`): one Edge Function.
+
+```mermaid
+flowchart TD
+  W["The foreground window and the lock state<br/>every 2 seconds"] --> S["Screen Time Native Sampler<br/>from sign-in, not elevated"]
+  S -->|every 15 min| DB[("live\screen-time.db<br/>on the data folder's drive")]
+  DB --> B[("screen-time.db<br/>the backup")]
+  DB --> A["The app: pages, charts, tray"]
+  P["Screen Time Reporter<br/>on each phone, every 6 hours"] -->|sealed to this PC's key| I["Cloud inbox<br/>cannot read it"]
+  I --> S
+```
+
+### How recording works
+
+- **Screen Time Native Sampler** starts at every sign-in, as you, unelevated
+  and without a window. Every two seconds it asks Windows which window is in
+  front and whether the session is locked, and writes each span to a small
+  file when the foreground changes. Every 15 minutes it saves those spans into
+  the database and, at most hourly, writes a backup beside it.
+- **A sleep is not usage.** When the clock jumps (the PC slept), the span
+  ends at the last sample and the sleep is recorded as such. If the sampler is
+  killed - Windows signs out before hibernating - the next start recovers its
+  last span from its heartbeat.
+- **Locked is not active.** The lock screen counts as locked, never as an app;
+  a moment with no foreground window at all is shown as unattributed rather
+  than guessed at.
+- Store apps all run inside one host process; the sampler looks past it to the
+  app itself, and flags the rare case it cannot.
+
+## Security and privacy
+
+- **Where data lives**: the history, its backup, the logos and the device
+  settings are in the data folder you chose; preferences, logs and what is not yet
+  saved in `%LOCALAPPDATA%\Screen Time Native`. None of it is encrypted, so anyone
+  who can read the data folder can read which apps you used and when.
+- **What is recorded**: the app in front, and for how long. Never a window
+  title, a keystroke or anything on the screen.
+- **Nothing leaves the PC**: the app has no account and sends no telemetry.
+  Without phones it makes no network calls at all. With phones, it calls the
+  cloud inbox to fetch their uploads, which are sealed to this PC's key
+  (ECDH P-256, HKDF-SHA256, AES-256-GCM) so the inbox stores only ciphertext;
+  it sends nothing of the PC's. **Add a phone…** also answers phones on your home
+  network while it is open: one address, behind a token, giving out only the
+  inbox's address and this PC's public key. A cloud client you point at the data
+  folder is the only other copy that leaves, and that is your choice.
+- **No credentials**: there is nothing to sign in to. The phones' inbox key
+  and tokens, when used, live in a folder only you can read, outside the data
+  folder. A phone stores the inbox's address, this PC's public key and the token
+  in the app's private storage, and no usage.
+- **Privileges**: nothing runs as Administrator.
+- **Known limitations**: the database is unencrypted, and a screen that turns
+  off while the PC stays unlocked still counts as time in the app in front.
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
 ## Development
+
+From the root of a clone, in PowerShell 7 (`pwsh`):
 
 ```powershell
 dotnet build ScreenTimeNative.slnx
@@ -245,15 +382,53 @@ dotnet run --project src\ScreenTime.Cli -- status          # is the sampler reco
 dotnet run --project src\ScreenTime.Cli -- stats --days 7  # totals and top apps
 dotnet run --project src\ScreenTime.Cli -- sample --out $env:TEMP\st --seconds 30   # a test run beside the real one
 dotnet run --project src\ScreenTime.Cli -- demo-data demo-data --logos <your data folder>\logos   # an invented history
+```
+
+**The screenshots** are captured from that demo history with the Debug build:
+
+```powershell
+dotnet build src\ScreenTime.App\ScreenTime.App.csproj -c Debug -p:Platform=x64
 & scripts\Capture-Views.ps1 -Views 'overview=overview,0' -FullPage 1440
 ```
 
-The README's images are those captures (PNGs in the git-ignored
-`screenshots\`) as WebP (`ffmpeg -i <png> -c:v libwebp -quality 92 <webp>`),
-in `docs/screenshots/`, dark and `-light`. The demo's theme is `Theme` in
+`Capture-Views.ps1` writes PNGs to `screenshots\` (git-ignored); the README's
+copies are those as WebP (`ffmpeg -i <png> -c:v libwebp -quality 92 <webp>`), in
+`docs/screenshots/`, dark and `-light`. The demo's theme is `Theme` in
 `demo-data\local\app-settings.json`.
 
-## License
+**The phone app** builds from `android\`, with a JDK as `JAVA_HOME` (Android
+Studio's bundled one works):
 
-[MIT](LICENSE). Geist is © Vercel, under the SIL Open Font License
-(`src/ScreenTime.App/Assets/Fonts/OFL.txt`).
+```powershell
+cd android; .\gradlew.bat testDebugUnitTest assembleDebug
+```
+
+Its unit tests also seal a few envelopes, which the next `dotnet test` opens. A
+release build is signed only when `android\keystore.properties` (git-ignored)
+names your keystore with `storeFile`, `storePassword`, `keyAlias` and
+`keyPassword`; see [`android/app/build.gradle.kts`](android/app/build.gradle.kts).
+Its three images above come from an emulator, never a real phone:
+
+```powershell
+node scripts\Capture-Phone.mjs
+```
+
+**The inbox function's tests** run it with its database stubbed:
+
+```powershell
+node --test supabase/functions/inbox/index.test.mjs
+```
+
+A **release build** is what `scripts\Install.ps1` publishes: a self-contained
+`dotnet publish` of `src\ScreenTime.App` in Release.
+
+## Contributing, license and support
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Please leave your own usage data, app lists and device names out of reports.
+
+Released under the [MIT](LICENSE) license. Geist is © Vercel, under the SIL
+Open Font License (`src/ScreenTime.App/Assets/Fonts/OFL.txt`).
+
+Questions and bug reports go to the
+[issue tracker](https://github.com/naimulnashid/screen-time-native/issues).

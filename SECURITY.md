@@ -12,8 +12,8 @@ branches.
 
 ## What is in scope
 
-This is a local app with no network service and nothing that runs elevated,
-so the interesting boundaries are local ones:
+This is a local app with no standing network service and nothing that runs
+elevated, so most of the interesting boundaries are local ones:
 
 - **The sampler** (`ScreenTime.exe --sample`, started by the
   `Screen Time Native Sampler` task as the signed-in user). It records which
@@ -25,6 +25,10 @@ so the interesting boundaries are local ones:
   Anything that lets another local account read or alter the history, or
   makes the app execute something it reads from the data folder (a logo, a
   settings file), is in scope.
+- **The phones' path**: the sealed envelope, the inbox function in `supabase/`,
+  the phone app in `android/`, and the pairing answer **Add a phone…** gives on
+  the home network while it is open. Anything that lets someone without the
+  token read an upload, forge one, or swap the key a phone seals to is in scope.
 - **The installer and uninstaller** (`scripts\Install.ps1`, `Uninstall.ps1`),
   which register the task. Neither asks for, or should ever need,
   administrator rights.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The darkest green of the PC app's heat map for a phone (step hm-1), so
+         the green ring sits on its own hue. Android masks the icon to the
+         launcher's shape, so this is the ground the clock sits on. -->
+    <color name="ic_launcher_background">#0D3A24</color>
+</resources>

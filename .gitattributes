@@ -8,3 +8,7 @@
 *.webp binary
 *.jpg binary
 *.jpeg binary
+# The Gradle wrapper runs under sh on CI and Linux: CRLF there is "bad
+# interpreter". The jar is a binary git must not touch.
+android/gradlew text eol=lf
+*.jar binary

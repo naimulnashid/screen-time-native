@@ -18,7 +18,9 @@ dotnet test --project tests\ScreenTime.Core.Tests\ScreenTime.Core.Tests.csproj
 ```
 
 The tests need no admin rights and no real data; they run the real sampler
-for a couple of seconds into a throwaway folder.
+for a couple of seconds into a throwaway folder. For the phone app,
+`.\gradlew.bat testDebugUnitTest assembleDebug` in `android\`; for the inbox
+function, `node --test supabase/functions/inbox/index.test.mjs`.
 
 ## Conventions
 
@@ -33,6 +35,7 @@ for a couple of seconds into a throwaway folder.
 - **Screenshots come from the demo data only.** Make it with
   `dotnet run --project src\ScreenTime.Cli -- demo-data demo-data` and capture
   with `scripts\Capture-Views.ps1`, rather than photographing your own history.
+  The phone app's come from an emulator: `node scripts\Capture-Phone.mjs`.
 - **Nothing runs elevated.** If a change seems to need Administrator, it is a
   design change: open an issue first.
 - **No new dependencies without a reason.** The app is meant to build years

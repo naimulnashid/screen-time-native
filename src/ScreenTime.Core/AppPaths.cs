@@ -19,13 +19,17 @@ namespace ScreenTime.Core;
 public static class AppPaths
 {
     public const string DataDirVariable = "SCREENTIME_DATA_DIR";
+    private const string LocalDirVariable = "SCREENTIME_LOCAL_DIR";
 
     /// <summary>What the installer offers, and what this machine uses.</summary>
     public const string DefaultDataDir = @"D:\PersistentData\screen-time-native";
 
-    public static string LocalDir { get; } = Environment.GetEnvironmentVariable("SCREENTIME_LOCAL_DIR") is { Length: > 0 } local
+    public static string LocalDir { get; } = Environment.GetEnvironmentVariable(LocalDirVariable) is { Length: > 0 } local
         ? local
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Screen Time Native");
+
+    /// <summary>A demo or test run, with its folders moved: it must not reach outside this PC.</summary>
+    public static bool IsDemoRun => Environment.GetEnvironmentVariable(LocalDirVariable) is { Length: > 0 };
 
     public static string LocationFile => Path.Combine(LocalDir, "location.json");
 

@@ -6,7 +6,36 @@ on:
   pull_request:
 
 jobs:
+  phones:
+    name: Phone app and inbox function
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Inbox function tests
+        run: node --test supabase/functions/inbox/index.test.mjs
+      # The wrapper jar is a binary committed to the repo; check it is Gradle's.
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Lint is what guards minSdk: assembling alone passes a call the oldest
+      # supported Android does not have.
+      - name: Test, lint and build the phone app
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      # Throwaway envelopes the phone's code sealed, for the PC's tests to open.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sealer-golden
+          path: android/app/build/sealer-golden
+          retention-days: 1
+
   build:
+    needs: phones
     # WinUI 3 and the sampler's Win32 calls are Windows-only. One job keeps the minutes down on a
     # private repo (Windows minutes count double).
     runs-on: windows-latest
@@ -16,6 +45,11 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sealer-golden
+          path: android/app/build/sealer-golden
 
       - name: Build
         run: dotnet build ScreenTimeNative.slnx -c Release
