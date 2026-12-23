@@ -155,6 +155,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_METERED, false)
         set(v) = sp.edit().putBoolean(KEY_METERED, v).apply()
 
+    /** Light rather than dark, the default. Set by the button at the top right. */
+    var lightTheme: Boolean
+        get() = sp.getBoolean(KEY_LIGHT, false)
+        set(v) = sp.edit().putBoolean(KEY_LIGHT, v).apply()
+
     var lastResult: String
         get() = sp.getString(KEY_RESULT, "") ?: ""
         set(v) = sp.edit().putString(KEY_RESULT, v).apply()
@@ -177,6 +182,7 @@ class Prefs(context: Context) {
 
         private const val KEY_HOURS = "sync_hours"
         private const val KEY_METERED = "allow_metered"
+        private const val KEY_LIGHT = "light_theme"
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_URL = "server_url"
         const val KEY_TOKEN = "token"

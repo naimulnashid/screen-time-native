@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
@@ -20,6 +21,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
@@ -29,31 +31,45 @@ import android.widget.TextView
  *
  * The same reason as everything else here: no dependencies, so no Material
  * Components and no AppCompat -- only framework views and drawables, styled to
- * match the PC app. True black, cards lifted by a faint border rather than
- * a shadow (a black shadow on black does nothing), and Android Green, the
- * accent the PC app gives a phone. The hex values are its own (Onyx green);
- * keep them in step.
+ * match the PC app. Dark, the default, is true black, with cards lifted by a
+ * faint border rather than a shadow (a black shadow on black does nothing).
+ * Light is Onyx's own light theme: white cards on a grey page. The accent in
+ * both is the green the PC app gives a phone.
+ *
+ * Read when a view is built, so changing [light] repaints nothing by itself:
+ * MainActivity.switchTheme builds the screen again.
  */
 object Palette {
-    const val BG = 0xFF000000.toInt()
-    const val CARD = 0xFF0E0F11.toInt()
-    const val CARD_BORDER = 0xFF1F2125.toInt()
-    const val INPUT = 0xFF16181B.toInt()
-    const val INPUT_BORDER = 0xFF2A2D33.toInt()
-    const val TEXT = 0xFFF2F2F5.toInt()
-    const val TEXT_DIM = 0xFFA9A9B4.toInt()
-    /** Faint text: 4.6:1 on black, the floor for small text. */
-    const val TEXT_FAINT = 0xFF7C7C88.toInt()
-    const val ACCENT = 0xFF3DDC84.toInt()
-    const val ACCENT_BRIGHT = 0xFF66EDA5.toInt()
-    /** Text on the green: near-black, 10.57:1. White on it would be 1.78:1. */
-    const val ON_ACCENT = 0xFF06140C.toInt()
-    const val ACCENT_DIM = 0x223DDC84
-    const val WARN = 0xFFF5B83D.toInt()
-    const val WARN_DIM = 0x22F5B83D
+    var light = false
+
+    private fun of(dark: Long, light: Long): Int = (if (this.light) light else dark).toInt()
+
+    val BG get() = of(0xFF000000, 0xFFE6E6EA)
+    /** Behind the status bar, over content scrolling under it. */
+    val SCRIM get() = of(0xF2000000, 0xF2E6E6EA)
+    val CARD get() = of(0xFF0E0F11, 0xFFFFFFFF)
+    val CARD_BORDER get() = of(0xFF1F2125, 0xFFE3E5EA)
+    val INPUT get() = of(0xFF16181B, 0xFFEEF0F3)
+    val INPUT_BORDER get() = of(0xFF2A2D33, 0xFFCFD2D9)
+    val TEXT get() = of(0xFFF2F2F5, 0xFF16171A)
+    val TEXT_DIM get() = of(0xFFA9A9B4, 0xFF52525B)
+    /** Faint text: 4.6:1 or better on the page, the floor for small text. */
+    val TEXT_FAINT get() = of(0xFF7C7C88, 0xFF64646E)
+    val ACCENT get() = of(0xFF3DDC84, 0xFF007A3D)
+    val ACCENT_BRIGHT get() = of(0xFF66EDA5, 0xFF006633)
+    /** Text on the green: near-black on the bright one (white would be 1.78:1), white on the deep one. */
+    val ON_ACCENT get() = of(0xFF06140C, 0xFFFFFFFF)
+    val ACCENT_DIM get() = of(0x223DDC84, 0x1A007A3D)
+    val WARN get() = of(0xFFF5B83D, 0xFF9A5B00)
     /** Red is for genuine problems only, as in the PC app. */
-    const val BAD = 0xFFFF6B6B.toInt()
-    const val BAD_DIM = 0x22FF6B6B
+    val BAD get() = of(0xFFFF6B6B, 0xFFB42318)
+    val BAD_DIM get() = of(0x22FF6B6B, 0x1AD92D20)
+    /** The touch response on the green, and on everything else. */
+    val RIPPLE_ACCENT get() = of(0x33000000, 0x33FFFFFF)
+    val RIPPLE get() = of(0x22FFFFFF, 0x1A16171A)
+    /** A switch that is off. The framework draws the track at about 30% of its colour. */
+    val SWITCH_THUMB get() = of(0xFFBDBDC6, 0xFF80808B)
+    val SWITCH_TRACK get() = of(0xFFFFFFFF, 0xFF16171A)
 }
 
 class Ui(private val context: Context) {
@@ -163,11 +179,11 @@ class Ui(private val context: Context) {
         when (kind) {
             Kind.PRIMARY -> {
                 setTextColor(Palette.ON_ACCENT)
-                background = pressable(rounded(Palette.ACCENT, 14), 14, 0x33000000)
+                background = pressable(rounded(Palette.ACCENT, 14), 14, Palette.RIPPLE_ACCENT)
             }
             Kind.SECONDARY -> {
                 setTextColor(Palette.TEXT)
-                background = pressable(rounded(Palette.INPUT, 14, 1, Palette.INPUT_BORDER), 14, 0x22FFFFFF)
+                background = pressable(rounded(Palette.INPUT, 14, 1, Palette.INPUT_BORDER), 14, Palette.RIPPLE)
             }
             Kind.QUIET -> {
                 setTextColor(Palette.ACCENT)
@@ -208,8 +224,29 @@ class Ui(private val context: Context) {
         setTextColor(Palette.ON_ACCENT)
         gravity = Gravity.CENTER
         setPadding(dp(14), dp(8), dp(14), dp(8))
-        background = pressable(rounded(Palette.ACCENT, 999), 999, 0x33000000)
+        background = pressable(rounded(Palette.ACCENT, 999), 999, Palette.RIPPLE_ACCENT)
         isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    /**
+     * A bordered icon button for the end of the header: drawn at 40dp, flush
+     * with the cards' right edge, inside a 48dp touch target. [label] is what
+     * it does, for TalkBack and a long press.
+     */
+    fun iconButton(icon: Int, label: String, onClick: () -> Unit) = ImageView(context).apply {
+        setImageResource(icon)
+        imageTintList = ColorStateList.valueOf(Palette.TEXT_DIM)
+        background = InsetDrawable(
+            pressable(rounded(Palette.CARD, 12, 1, Palette.INPUT_BORDER), 12, Palette.RIPPLE),
+            dp(8), dp(4), 0, dp(4),
+        )
+        setPadding(dp(18), dp(14), dp(10), dp(14))
+        contentDescription = label
+        tooltipText = label
+        isClickable = true
+        isFocusable = true
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         setOnClickListener { onClick() }
     }
 
@@ -287,10 +324,8 @@ class Ui(private val context: Context) {
     fun switch(checked: Boolean) = Switch(context).apply {
         isChecked = checked
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        thumbTintList = ColorStateList(states, intArrayOf(Palette.ACCENT, 0xFFBDBDC6.toInt()))
-        // The framework draws the track at ~30% of this, so the off colour is
-        // much lighter than it looks here, or the switch vanishes on the card.
-        trackTintList = ColorStateList(states, intArrayOf(Palette.ACCENT, Color.WHITE))
+        thumbTintList = ColorStateList(states, intArrayOf(Palette.ACCENT, Palette.SWITCH_THUMB))
+        trackTintList = ColorStateList(states, intArrayOf(Palette.ACCENT, Palette.SWITCH_TRACK))
     }
 
     /* ------------------------------------------------------ list rows */

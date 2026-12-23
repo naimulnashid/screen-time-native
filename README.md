@@ -98,12 +98,12 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 <details>
 <summary><b>Screen Time Reporter</b> - the app on the phone: first launch, syncing on its own, and its settings</summary>
 
-It has one theme, dark; everything shown is invented too.
+Everything shown is invented too.
 
 <p>
-  <img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Screen Time Reporter on first launch: not set up yet, usage access required, a Grant usage access button, and the fields for the PC's address and token">
-  <img src="docs/screenshots/android-reporter-status.webp" width="32%" alt="Screen Time Reporter working: synced 12 minutes ago through the cloud inbox, every 6 hours on Wi-Fi only, on a phone that keeps ten days, with a Sync now button">
-  <img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Screen Time Reporter's lower half: the cloud inbox on with the PC's key, the background sync interval from 1 hour to daily, the mobile data switch, and Full resync">
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/android-reporter-setup-light.webp"><img src="docs/screenshots/android-reporter-setup.webp" width="32%" alt="Screen Time Reporter on first launch: not set up yet, usage access required, a Grant usage access button, and the fields for the PC's address and token"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/android-reporter-status-light.webp"><img src="docs/screenshots/android-reporter-status.webp" width="32%" alt="Screen Time Reporter working: synced 12 minutes ago through the cloud inbox, every 6 hours on Wi-Fi only, on a phone that keeps ten days, with a Sync now button"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/android-reporter-inbox-light.webp"><img src="docs/screenshots/android-reporter-inbox.webp" width="32%" alt="Screen Time Reporter's lower half: the cloud inbox on with the PC's key, the background sync interval from 1 hour to daily, the mobile data switch, and Full resync"></picture>
 </p>
 
 </details>
@@ -297,7 +297,8 @@ folder). Set both, or a demo run writes into your real preferences.
 - **Table or Grid** on By App (remembered). **Backspace** or **Alt+Left** on an app's page or
   on Activity goes back.
 - **Light or dark**: the sun or moon button in the top bar. Settings > Theme can
-  follow Windows' setting instead.
+  follow Windows' setting instead. The phone app has the same button, at its
+  top right.
 - **Alt+1** opens this PC, **Alt+2** to **Alt+9** the phones, in the sidebar's
   order. Settings > Keyboard shortcuts lists every key.
 - **Click a Top apps bar**, a name under Apps by day or a row of the Apps table to
@@ -408,7 +409,7 @@ Its unit tests also seal a few envelopes, which the next `dotnet test` opens. A
 release build is signed only when `android\keystore.properties` (git-ignored)
 names your keystore with `storeFile`, `storePassword`, `keyAlias` and
 `keyPassword`; see [`android/app/build.gradle.kts`](android/app/build.gradle.kts).
-Its three images above come from an emulator, never a real phone:
+Its images above come from an emulator, never a real phone:
 
 ```powershell
 node scripts\Capture-Phone.mjs

@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -15,7 +16,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -96,10 +99,62 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        Palette.light = prefs.lightTheme
+        setTheme(themeRes())
+        super.onCreate(savedInstanceState)
         ui = Ui(this)
+        build()
 
+        // For the stale-sync warning (SyncWatchdog). Android 13+ asks once;
+        // a refusal is shown in the permissions card rather than asked again.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            savedInstanceState == null
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+        }
+    }
+
+    private fun themeRes() = if (Palette.light) R.style.Theme_Reporter_Light else R.style.Theme_Reporter
+
+    /**
+     * Dark to light or back, by building the screen again in place.
+     *
+     * Not `recreate()`: that drops an address or token typed but not saved, and
+     * the new activity would not know a sync or a test is still running.
+     */
+    private fun switchTheme() {
+        prefs.lightTheme = !prefs.lightTheme
+        Palette.light = prefs.lightTheme
+        setTheme(themeRes())
+        // Android 12+ draws the launch screen before any of this code runs, and
+        // remembers this for it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setSplashScreenTheme(themeRes())
+
+        val address = urlField.text.toString()
+        val token = tokenField.text.toString()
+        val pcFailure = pcError.text.toString()
+        val inboxFailure = inboxError.text.toString()
+        val at = scroll.scrollY
+        build()
+        urlField.setText(address)
+        tokenField.setText(token)
+        ui.say(pcError, pcFailure)
+        ui.say(inboxError, inboxFailure)
+        refreshStatus()
+        // A ScrollView cannot scroll before it is laid out.
+        scroll.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                scroll.viewTreeObserver.removeOnPreDrawListener(this)
+                scroll.scrollTo(0, at)
+                return true
+            }
+        })
+    }
+
+    /** The whole screen, in the current theme. [refreshStatus] fills it in. */
+    private fun build() {
         content = ui.column().apply { setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16)) }
 
         content.addView(header())
@@ -119,23 +174,15 @@ class MainActivity : Activity() {
         }
         // Content scrolls under a transparent status bar, so the bar gets a
         // scrim of its own; sized to the inset in drawEdgeToEdge.
-        statusScrim = View(this).apply { setBackgroundColor(0xF2000000.toInt()) }
+        statusScrim = View(this).apply { setBackgroundColor(Palette.SCRIM) }
         setContentView(
             android.widget.FrameLayout(this).apply {
                 addView(scroll)
                 addView(statusScrim, android.widget.FrameLayout.LayoutParams(MATCH_PARENT, 0))
             },
         )
+        window.setBackgroundDrawable(ColorDrawable(Palette.BG))
         drawEdgeToEdge(scroll)
-
-        // For the stale-sync warning (SyncWatchdog). Android 13+ asks once;
-        // a refusal is shown in the permissions card rather than asked again.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-            savedInstanceState == null
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
-        }
     }
 
     override fun onResume() {
@@ -158,16 +205,22 @@ class MainActivity : Activity() {
      * it is done on every version to look the same everywhere -- and the
      * padding has to come from the insets, or the title sits under the clock.
      * The keyboard is part of the bottom inset, so a focused field scrolls
-     * clear of it.
+     * clear of it. The bars' own icons are dark on the light theme.
      */
     private fun drawEdgeToEdge(scroll: ScrollView) {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
+            val darkIcons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (Palette.light) darkIcons else 0, darkIcons)
         } else {
             @Suppress("DEPRECATION")
+            val darkIcons = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                (if (Palette.light) darkIcons else 0)
         }
         val pad = ui.dp(16)
         scroll.setOnApplyWindowInsetsListener { _, insets ->
@@ -192,9 +245,15 @@ class MainActivity : Activity() {
     /* ---------------------------------------------------------- sections */
 
     private fun header(): View = ui.row().apply {
-        setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(6))
+        setPadding(ui.dp(4), ui.dp(4), 0, ui.dp(2))
         addView(ui.heading(getString(R.string.app_name), 24f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(ui.text("v${BuildConfig.VERSION_NAME}", 13f, Palette.TEXT_FAINT))
+        // The icon is the theme now showing, as on the PC: moon in dark, sun in light.
+        addView(
+            ui.iconButton(
+                if (Palette.light) R.drawable.ic_sun else R.drawable.ic_moon,
+                if (Palette.light) "Switch to dark theme" else "Switch to light theme",
+            ) { switchTheme() },
+        )
     }
 
     private fun statusCard(): View {
@@ -376,7 +435,7 @@ class MainActivity : Activity() {
             },
         )
         card.body.addView(
-            ui.text("Phone id ${prefs.deviceId.take(8)}", 12.5f, Palette.TEXT_FAINT).apply {
+            ui.text("Version ${BuildConfig.VERSION_NAME} · Phone id ${prefs.deviceId.take(8)}", 12.5f, Palette.TEXT_FAINT).apply {
                 setPadding(0, ui.dp(12), 0, 0)
             },
         )
