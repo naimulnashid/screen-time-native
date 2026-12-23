@@ -1,3 +1,4 @@
+import com.android.build.api.variant.impl.VariantOutputImpl
 import java.util.Properties
 
 plugins {
@@ -74,6 +75,17 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+}
+
+// screen-time-reporter-<version>.apk, not app-release.apk (Onyx rulebook:
+// workflow, "Releases"). The debug build keeps its default name, which
+// scripts/Capture-Phone.mjs looks for.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            (output as VariantOutputImpl).outputFileName.set(output.versionName.map { "screen-time-reporter-$it.apk" })
+        }
     }
 }
 
