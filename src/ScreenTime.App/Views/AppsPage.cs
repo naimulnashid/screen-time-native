@@ -284,7 +284,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
         if (!_asc) ordered = ordered.Reverse();
         var rows = ordered.ToList();
         // What an app may be merged into: every other app, as shown.
-        var candidates = data.Apps.Select(a => (a.Key, a.Name)).ToList();
+        var candidates = data.Apps.Select(a => (a.Key, a.Name, a.BaseName)).ToList();
 
         var body = new StackPanel();
         if (searching && rows.Count == 0)
@@ -330,7 +330,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
         return body;
     }
 
-    private UIElement Table(List<AppRow> rows, IReadOnlyList<(string Key, string Name)> candidates)
+    private UIElement Table(List<AppRow> rows, IReadOnlyList<(string Key, string Name, string BaseName)> candidates)
     {
         Controls.Column Sortable(string header, string key, bool left = false, double? width = null) =>
             new(header, Width: width, Left: left, OnSort: () =>
@@ -369,7 +369,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
     /// Each app a card: its logo large, then the figures. The whole card opens
     /// the detail page when the app has one; its own buttons are left alone.
     /// </summary>
-    private FitGrid Grid(List<AppRow> rows, IReadOnlyList<(string Key, string Name)> candidates, bool rise = true)
+    private FitGrid Grid(List<AppRow> rows, IReadOnlyList<(string Key, string Name, string BaseName)> candidates, bool rise = true)
     {
         var state = ctx.State;
         var cards = rows.Select((a, i) =>

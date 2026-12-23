@@ -198,7 +198,7 @@ public static class AppActions
     /// it from that page or merge it into another.
     /// </summary>
     public static Button Menu(PageContext ctx, string key, string name, string baseName, bool hidden = false,
-        IReadOnlyList<(string Key, string Name)>? candidates = null, bool alwaysVisible = false, double size = 14)
+        IReadOnlyList<(string Key, string Name, string BaseName)>? candidates = null, bool alwaysVisible = false, double size = 14)
     {
         var button = new Button
         {
@@ -267,7 +267,7 @@ public static class AppActions
         return button;
     }
 
-    private static Flyout MergeFlyout(PageContext ctx, string key, string name, IReadOnlyList<(string Key, string Name)> others)
+    private static Flyout MergeFlyout(PageContext ctx, string key, string name, IReadOnlyList<(string Key, string Name, string BaseName)> others)
     {
         var stack = new StackPanel { Width = 300, Spacing = 10 };
         stack.Children.Add(Ui.Text($"Count {name} as part of", TextStyle.Small, 600, wrap: true));
@@ -303,7 +303,7 @@ public static class AppActions
             var chosen = (box.SelectedItem as ListViewItem)?.Tag as string;
             var words = AppSearch.Words(search.Text);
             box.Items.Clear();
-            foreach (var o in others.Where(o => AppSearch.Matches(AppSearch.Text(o.Name, o.Key), words)))
+            foreach (var o in others.Where(o => AppSearch.Matches(AppSearch.Text(o.Name, o.BaseName, o.Key), words)))
             {
                 var label = Ui.Text(o.Name, TextStyle.Small, selectable: false);
                 label.VerticalAlignment = VerticalAlignment.Center;
@@ -400,7 +400,7 @@ public static class AppActions
     /// content, so a short name keeps its badges and menu beside it.
     /// </remarks>
     public static (Grid Cell, Action<bool> Hover) NameCell(PageContext ctx, string key, string name, string baseName, bool system, bool detailed,
-        bool hidden = false, IReadOnlyList<(string Key, string Name)>? candidates = null)
+        bool hidden = false, IReadOnlyList<(string Key, string Name, string BaseName)>? candidates = null)
     {
         var state = ctx.State;
         var cell = new Grid { ColumnSpacing = 9.6, Background = OnyxTheme.TransparentBrush };

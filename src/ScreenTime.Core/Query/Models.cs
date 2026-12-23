@@ -100,6 +100,9 @@ public sealed record PhoneDevice(string Id, string Slug, string Label, string Mo
     /// </summary>
     public static bool Overdue(double? hoursSince, double? reachHours) => hoursSince is { } h && reachHours is { } reach && h > Math.Max(24, reach - 72);
 
+    /// <summary>Is it already losing history? Past its reach, the phone has deleted events it never sent; until then a late upload loses nothing.</summary>
+    public static bool Losing(double? hoursSince, double? reachHours) => Overdue(hoursSince, reachHours) && hoursSince > reachHours;
+
     /// <summary>A month silent: put away rather than failing, so nothing keeps warning about it.</summary>
     private const double RetiredHours = 30 * 24;
 
@@ -118,6 +121,9 @@ public sealed record PhoneFacts(bool ScreenEvents, long Unlocked, int UnlocksLat
 /// <param name="Source">android-inbox (through the cloud inbox) or android-events (posted straight to the web dashboard).</param>
 public sealed record PhoneRun(long Id, string Source, string StartedAt, string? FinishedAt, string Status, long Stored, long Rejected,
     long? DurationMs, string? BackupStatus, string? Error);
+
+/// <summary>What the sidebar says about a device. <paramref name="Failing"/> means time is being lost now, and is drawn red.</summary>
+public sealed record DeviceProblem(string Text, bool Failing);
 
 /// <param name="ReachHours">How far back the phone's own events reached at its last sync, measured from when it looked.</param>
 /// <param name="ProvisionalShare">Stored screen-on still in flight at the last sync, 0-100.</param>

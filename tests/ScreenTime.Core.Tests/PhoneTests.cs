@@ -315,6 +315,17 @@ public sealed class PhoneTests
         Assert.Null((phone with { LastUploadUtc = null }).OverdueHours(now));
     }
 
+    [Theory]
+    [InlineData(160, 240, false)] // not even late
+    [InlineData(200, 240, false)] // late, and the phone still holds it all
+    [InlineData(241, 240, true)]  // the oldest unsent hour is gone
+    [InlineData(20, 12, false)]   // a day is never overdue, however short the reach
+    public void ALatePhoneIsFailingOnceItsReachHasPassed(double hoursSince, double reach, bool losing)
+    {
+        Assert.Equal(losing, PhoneDevice.Losing(hoursSince, reach));
+        Assert.False(PhoneDevice.Losing(hoursSince, null));
+    }
+
     [Fact]
     public void OnlyAppsWithAPageAreLinked()
     {

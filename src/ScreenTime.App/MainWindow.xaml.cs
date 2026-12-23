@@ -485,8 +485,8 @@ public sealed partial class MainWindow : Window
         foreach (var p in phones) _devices.Children.Add(DeviceRow(p.Id, p.Label, "Android", "\uE8EA", _state.Problem(p)));
     }
 
-    /// <param name="problem">Said in the tooltip beside a warning mark; null, the normal state, shows nothing.</param>
-    private Button DeviceRow(string? phoneId, string label, string platform, string glyph, string? problem)
+    /// <param name="problem">Said in the tooltip beside a warning mark, red when it is failing and amber when only late; null, the normal state, shows nothing.</param>
+    private Button DeviceRow(string? phoneId, string label, string platform, string glyph, DeviceProblem? problem)
     {
         var active = phoneId == _state.Phone?.Id;
         var (accent, bright) = AppTheme.AccentOf(phoneId is not null);
@@ -512,7 +512,7 @@ public sealed partial class MainWindow : Window
             {
                 Glyph = "\uE7BA",
                 FontSize = collapsed ? 11 : 15,
-                Foreground = OnyxTheme.DangerBrush,
+                Foreground = problem.Failing ? OnyxTheme.DangerBrush : OnyxTheme.WarningBrush,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = collapsed ? VerticalAlignment.Top : VerticalAlignment.Center,
                 Margin = collapsed ? new Thickness(0, -5, -9, 0) : new Thickness(0),
@@ -533,8 +533,8 @@ public sealed partial class MainWindow : Window
             BorderBrush = active ? new SolidColorBrush(OnyxTheme.WithAlpha(accent, OnyxTheme.IsLight ? 0.24 : 0.28)) : OnyxTheme.TransparentBrush,
         };
         if (!active) button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-        Ui.SetTip(button, $"{label} - {platform}{(problem is null ? "" : $" · {problem}")}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{label}, {platform}{(problem is null ? "" : $", {problem}")}");
+        Ui.SetTip(button, $"{label} - {platform}{(problem is null ? "" : $" · {problem.Text}")}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{label}, {platform}{(problem is null ? "" : $", {problem.Text}")}");
         OnyxCursor.Hand(button);
         button.Click += async (_, _) => await ShowDeviceAsync(phoneId);
         return button;

@@ -66,8 +66,10 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
 
     private static Border LastCard(PhoneSyncData data)
     {
-        var stale = PhoneDevice.Overdue(data.HoursSinceSuccess, data.ReachHours);
-        var value = Ui.Text(data.HoursSinceSuccess is { } hours ? Format.Relative(hours) : "never", TextStyle.Stat, 650, stale ? OnyxTheme.DangerBrush : OnyxTheme.AccentBrightBrush, -0.035);
+        // The sidebar's mark for the same phone, in the same colours.
+        var ink = PhoneDevice.Losing(data.HoursSinceSuccess, data.ReachHours) ? OnyxTheme.DangerBrush
+            : PhoneDevice.Overdue(data.HoursSinceSuccess, data.ReachHours) ? OnyxTheme.WarningBrush : OnyxTheme.AccentBrightBrush;
+        var value = Ui.Text(data.HoursSinceSuccess is { } hours ? Format.Relative(hours) : "never", TextStyle.Stat, 650, ink, -0.035);
         var sub = data.LastSuccess is { } ls
             ? $"Sent {Format.DateTimeLocal(ls.StartedAt)}{(ls.Source == "android-inbox" && ls.FinishedAt is { } f ? $", landed {Format.DateTimeLocal(f)}" : "")}."
             : "No upload has landed yet.";

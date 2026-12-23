@@ -132,11 +132,11 @@ public sealed class AppState : IDisposable
     public event Action? HealthChanged;
 
     /// <summary>What is wrong with a device (null for this PC), for the sidebar; null when nothing is.</summary>
-    public string? Problem(PhoneDevice? phone) => phone is null
-        ? !Sampler.Alive && Sampler.Updated is not null ? "not recording" : null
-        : phone.OverdueHours(DateTime.UtcNow) is { } h ? $"last upload {Core.View.Format.Relative(h)}" : null;
+    public DeviceProblem? Problem(PhoneDevice? phone) => phone is null
+        ? !Sampler.Alive && Sampler.Updated is not null ? new("not recording", true) : null
+        : phone.OverdueHours(DateTime.UtcNow) is { } h ? new($"last upload {Core.View.Format.Relative(h)}", PhoneDevice.Losing(h, phone.ReachHours)) : null;
 
-    private string Problems() => string.Join('|', Phones.Select(Problem).Prepend(Problem(null)).Select(p => p is null ? "" : "!"));
+    private string Problems() => string.Join('|', Phones.Select(Problem).Prepend(Problem(null)).Select(p => p is null ? "" : p.Failing ? "failing" : "late"));
 
     private string _problems = "";
 

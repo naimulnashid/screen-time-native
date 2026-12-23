@@ -130,7 +130,7 @@ It has one theme, dark; everything shown is invented too.
 - **Android phones**, optional: phones running **Screen Time Reporter**
   ([`android/`](android), Android 8.1 or newer, no root, no dependencies)
   upload through an end-to-end encrypted cloud inbox, which this app empties
-  every 15 minutes. **Add a phone…** in the settings menu sets one up. A sidebar then lists this PC and each phone, with a warning mark on one that has stopped recording or reporting, and a phone
+  every 15 minutes. **Add a phone…** in the settings menu sets one up. A sidebar then lists this PC and each phone, with a warning mark on one that has stopped recording (red) or is late reporting (amber, then red once the phone starts deleting time it has not sent), and a phone
   gets the same pages: screen-on time and unlocks, its apps, how much of
   screen-on any app accounts for, and a Sync Status that says how far back
   the phone's own history reaches. A phone's headline is screen-on time, not
