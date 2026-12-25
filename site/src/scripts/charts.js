@@ -36,16 +36,17 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const fmtDay = (d) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
-const fmtDayLong = (d) => `${WEEKDAYS[d.getUTCDay()]}, ${fmtDay(d)}`;
+/** Day first, as the app writes dates: "22 Dec", and "Tuesday, 22 December 2026" in a tooltip. */
+const fmtDay = (d) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+const fmtDayLong = (d) => `${WEEKDAYS_LONG[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS_LONG[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 const iso = (d) => d.toISOString().slice(0, 10);
 
-/** Milliseconds -> the app's "8h 12m", "24m 36s", "45s". */
+/** Milliseconds -> the app's "8h 12m", "24m 36s", "45s" (Format.SplitDuration): rounded down, a zero second part dropped. */
 function dur(ms) {
-  const s = Math.round(ms / 1000);
+  const s = Math.floor(ms / 1000);
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  if (h) return `${h}h ${m}m`;
-  if (m) return sec && m < 10 ? `${m}m ${sec}s` : `${m}m`;
+  if (h) return m ? `${h}h ${m}m` : `${h}h`;
+  if (m) return sec ? `${m}m ${sec}s` : `${m}m`;
   return `${sec}s`;
 }
 /** The same, split for a score card: [["8","h"],["12","m"]]. */
@@ -54,7 +55,8 @@ function durParts(ms) {
 }
 const count = (n) => Math.round(n).toLocaleString('en-US');
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
-const hourLabel = (h) => (h === 0 ? '12AM' : h < 12 ? `${h}AM` : h === 12 ? '12PM' : `${h - 12}PM`);
+/** 14 to "14:00": 24-hour times, as in the app. */
+const hourLabel = (h) => `${String(h).padStart(2, '0')}:00`;
 
 /*
   Two invented devices with the demo's apps (scripts/seed-demo.ts) and their
@@ -288,19 +290,19 @@ function drawStats(d) {
   if (d.device === 'windows') {
     note.textContent = 'Active time: the sampler\'s exclusive timeline, so the apps add up to it.';
     el.className = 'stats stats-3';
-    el.innerHTML = statCard('Latest day', latest.total, iso(latest.date), true)
+    el.innerHTML = statCard('Latest day', latest.total, fmtDay(latest.date), true)
       + statCard('Daily average', d.total / n, `over ${n} days with data`, true)
       + statCard('All', d.total, `${listed} apps`, true);
   } else {
     note.textContent = 'Screen-on time and unlocks, from screen events. Never a sum of the apps.';
     el.className = 'stats stats-6';
     const unlocks = d.recorded.reduce((s, x) => s + x.unlocks, 0);
-    el.innerHTML = statCard('Latest day', latest.total, 'screen on', true)
-      + statCard('Daily average', d.total / n, `over ${n} days of data`, true)
-      + statCard('Total screen time', d.total, `${listed} apps`, true)
+    el.innerHTML = statCard('Latest day', latest.total, `screen on · ${fmtDay(latest.date)}`, true)
+      + statCard('Daily average', d.total / n, `over ${n} days with data`, true)
+      + statCard('All', d.total, `${listed} apps`, true)
       + statCard('Unlocks, latest day', latest.unlocks, 'pick-ups')
-      + statCard('Unlocks per day', unlocks / n, `over ${n} days of data`)
-      + statCard('Total unlocks', unlocks, 'pick-ups in all history');
+      + statCard('Unlocks per day', unlocks / n, `over ${n} days with data`)
+      + statCard('All unlocks', unlocks, 'pick-ups in all history');
   }
   countUp(el.querySelectorAll('[data-count]'));
 }
@@ -402,7 +404,7 @@ function drawHeat(d, expanded) {
     for (let s0 = satOf(first); s0 <= END.getTime(); s0 += 26 * 7 * DAY_MS) {
       const a = new Date(Math.max(s0, first));
       const b = new Date(Math.min(s0 + (26 * 7 - 1) * DAY_MS, END.getTime()));
-      html += block(s0, first, `${fmtDay(a)}${a.getUTCFullYear() === b.getUTCFullYear() ? '' : `, ${a.getUTCFullYear()}`} to ${fmtDay(b)}, ${b.getUTCFullYear()}`);
+      html += block(s0, first, `${fmtDay(a)}${a.getUTCFullYear() === b.getUTCFullYear() ? '' : ` ${a.getUTCFullYear()}`} to ${fmtDay(b)} ${b.getUTCFullYear()}`);
     }
   }
   html += `<div class="hm-foot"><span>${dur(d.total)} across ${d.recorded.length} active days</span>
@@ -482,19 +484,18 @@ function logoImg(file, size) {
   return `<img class="app-logo" src="/logos/${file}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px" loading="lazy" decoding="async">`;
 }
 
-/** Vertical bars with the peak lifted to the bright accent, as HourlyChart and DailyTrendChart draw. */
+/** Vertical bars, all in the accent, as the app draws them. */
 function bars(vals, labels, { axis, fmtV, tipLabel, W, H = 320, L = 60, every = 1, aria }) {
   const R = 6, T = 10, B = 32;
   const slot = (W - L - R) / vals.length;
   const bw = Math.max(2, slot * 0.72);
   const y = (v) => H - B - ((H - B - T) * v) / axis.max;
-  const peak = Math.max(...vals.map((v) => v ?? 0));
   let s = grid(axis, L, W - R, T, H - B);
   vals.forEach((v, i) => {
     const bx = L + slot * i + (slot - bw) / 2;
     if (v) {
       s += `<rect class="draw" style="animation-delay:${Math.min(i * 12, 400)}ms" x="${bx}" y="${y(v)}" width="${bw}" height="${y(0) - y(v)}" rx="3"
-        fill="${v === peak ? 'var(--accent-bright)' : 'var(--accent)'}" data-tip="${esc(`<b>${tipLabel(i)}</b>${fmtV(v)}`)}"/>`;
+        fill="var(--accent)" data-tip="${esc(`<b>${tipLabel(i)}</b>${fmtV(v)}`)}"/>`;
     }
     if (i % every === 0) s += `<text x="${L + slot * i + slot / 2}" y="${H - 6}" text-anchor="middle">${esc(labels[i])}</text>`;
   });
@@ -511,9 +512,9 @@ function drawHour(d) {
   const fmtV = m === 'time' ? dur : (v) => `${count(v)} opens`;
   document.getElementById('v-hour').innerHTML =
     callout('Busiest hour', hourLabel(peakH), fmtV(vals[peakH])) +
-    bars(vals, vals.map((_, h) => hourLabel(h)), {
+    bars(vals, vals.map((_, h) => hourLabel(h).slice(0, 2)), {
       axis: m === 'time' ? timeAxis(vals[peakH]) : countAxis(vals[peakH]),
-      W: widthOf('v-hour'), fmtV, every: 3, tipLabel: (h) => `${hourLabel(h)} to ${hourLabel((h + 1) % 24)}`,
+      W: widthOf('v-hour'), fmtV, tipLabel: (h) => `${hourLabel(h)} to ${hourLabel((h + 1) % 24)}`,
       aria: `${m === 'time' ? 'Time' : 'Opens'} by hour of day, busiest ${hourLabel(peakH)}`,
     });
 }
@@ -522,18 +523,20 @@ function drawHour(d) {
  * Averages, never totals: each column is divided by the days RECORDED in it,
  * as the app's do.
  */
-function averageColumns(id, columns, label) {
+function averageColumns(id, columns, label, head) {
   const W = widthOf(id, 300), H = 300, L = 52, R = 6, T = 10, B = 32;
   const best = columns.reduce((a, b) => ((b.average ?? 0) > (a.average ?? 0) ? b : a));
   const axis = timeAxis(best.average ?? 0);
   const slot = (W - L - R) / columns.length, bw = Math.min(56, slot * 0.72);
   const y = (v) => H - B - ((H - B - T) * v) / axis.max;
+  if (head) document.getElementById(head).innerHTML =
+    `<span class="callout-label">Busiest month</span><span class="callout-date">${best.title.split(' ')[0]}</span><div class="callout-value">${dur(best.average ?? 0)}</div>`;
   document.getElementById(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}, highest ${best.title} at ${dur(best.average ?? 0)} a day">
     ${grid(axis, L, W - R, T, H - B)}${columns.map((c, i) => {
       const x = L + slot * i;
       const tip = c.average === null ? `<b>${c.title}</b>Not recorded`
         : `<b>${c.title}</b><span style="color:var(--accent-bright);font-weight:650;font-size:var(--fs-small)">${dur(c.average)}</span> average<div>Total ${dur(c.total)}</div><div>From ${c.from}</div>`;
-      return (c.average ? `<rect class="draw" style="animation-delay:${i * 30}ms" x="${x + (slot - bw) / 2}" y="${y(c.average)}" width="${bw}" height="${y(0) - y(c.average)}" rx="3" fill="${c === best ? 'var(--accent-bright)' : 'var(--accent)'}"/>` : '')
+      return (c.average ? `<rect class="draw" style="animation-delay:${i * 30}ms" x="${x + (slot - bw) / 2}" y="${y(c.average)}" width="${bw}" height="${y(0) - y(c.average)}" rx="3" fill="var(--accent)"/>` : '')
         // Too narrow for every label: every other one, the last always named.
         + (slot >= 38 || (columns.length - 1 - i) % 2 === 0 ? `<text x="${x + slot / 2}" y="${H - 6}" text-anchor="middle">${c.label}</text>` : '')
         + `<rect x="${x}" y="${T}" width="${slot}" height="${H - B - T}" fill="transparent" data-tip="${esc(tip)}"/>`;
@@ -561,7 +564,7 @@ function drawMonth(d) {
       label: MONTHS[first.getUTCMonth()], title: `${MONTHS_LONG[first.getUTCMonth()]} ${first.getUTCFullYear()}`,
       from: `${own.length} day${own.length === 1 ? '' : 's'}`, ...averageOf(own),
     };
-  }), 'Average time by month');
+  }), 'Average time by month', 'month-callout');
 }
 
 function drawWhere(d) {
