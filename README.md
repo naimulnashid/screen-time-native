@@ -266,6 +266,7 @@ to lose:
 | `app-settings.json` | Theme, zoom, By App's table or grid, tray and notification choices. |
 | `sampler\` | What was recorded since the last save, at most 15 minutes, and the sampler's heartbeat. |
 | `logs\` | The sampler's log. |
+| `logo-cache\` | Logos at the size they are shown, remade when missing. |
 
 **The phones' key folder** (optional, by default `ScreenTimeNative-keys` at the root
 of the data folder's drive) holds `inbox-key.pem` and `inbox-tokens.json`. It is
