@@ -21,7 +21,7 @@ namespace ScreenTime.Cli;
 public static class DemoCommand
 {
     private const string Marker = ".screen-time-demo";
-    private const int HistoryDays = 120;
+    private const int HistoryDays = 120, PhoneDays = 90;
     private const double Minute = 60_000, Hour = 60 * Minute;
 
     private const string Pf = @"C:\Program Files";
@@ -74,6 +74,10 @@ public static class DemoCommand
         var outDir = Path.GetFullPath(args.Length > 0 && !args[0].StartsWith("--", StringComparison.Ordinal) ? args[0] : "demo-data");
         var logosArg = Array.IndexOf(args, "--logos");
         var logosFrom = logosArg >= 0 && logosArg + 1 < args.Length ? args[logosArg + 1] : null;
+        // --days: a longer history than the README's, on both devices, for a
+        // capture that needs the whole six-month heat map filled.
+        var daysArg = Array.IndexOf(args, "--days");
+        int? days = daysArg >= 0 && daysArg + 1 < args.Length ? int.Parse(args[daysArg + 1], CultureInfo.InvariantCulture) : null;
         if (Directory.Exists(outDir))
         {
             if (Directory.EnumerateFileSystemEntries(outDir).Any() && !File.Exists(Path.Combine(outDir, Marker)))
@@ -89,7 +93,7 @@ public static class DemoCommand
             : DateTime.Now;
 
         var spans = new List<Span>();
-        for (var n = HistoryDays - 1; n >= 0; n--)
+        for (var n = (days ?? HistoryDays) - 1; n >= 0; n--)
         {
             var start = now.Date.AddDays(-n);
             // A week the sampler was not running: no rows at all, so the pages
@@ -125,12 +129,12 @@ public static class DemoCommand
         }
         UsageDb.Checkpoint(db);
 
-        var phone = Phone(db, now);
+        var phone = Phone(db, now, days ?? PhoneDays);
         UsageDb.Checkpoint(db);
 
         new Core.DeviceSettings { DeviceLabel = "My Laptop" }.Save(outDir);
         Console.WriteLine($"demo written to {outDir}");
-        Console.WriteLine($"  {spans.Count} spans, {inserted} hour-segments over {HistoryDays} days");
+        Console.WriteLine($"  {spans.Count} spans, {inserted} hour-segments over {days ?? HistoryDays} days");
         Console.WriteLine($"  My Phone: {phone.Written} segments ({phone.Slug})");
         if (logosFrom is not null)
         {
@@ -177,14 +181,13 @@ public static class DemoCommand
     /// quarter of screen-on unclaimed, as a real phone measured (0.76x), so the
     /// Overview's last card reads true. Its run log is on the real clock.
     /// </summary>
-    private static Core.Phones.PhoneIngestResult Phone(Microsoft.Data.Sqlite.SqliteConnection db, DateTime now)
+    private static Core.Phones.PhoneIngestResult Phone(Microsoft.Data.Sqlite.SqliteConnection db, DateTime now, int days)
     {
-        const int Days = 90;
         var sessions = new List<object>();
         var screen = new List<object>();
         long Ms(DateTime local) => new DateTimeOffset(local).ToUnixTimeMilliseconds();
         var nowMs = Ms(now);
-        for (var n = Days - 1; n >= 0; n--)
+        for (var n = days - 1; n >= 0; n--)
         {
             var day = now.Date.AddDays(-n);
             // Off Wi-Fi and out of reach for a few days: nothing recorded.

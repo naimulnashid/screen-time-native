@@ -84,7 +84,7 @@ public static class Program
                 Fold a reinstalled phone app's old history into its new entry. Lists the phones without arguments.
             screentime names
                 Every recorded identity resolved, and any two apps sharing a display name.
-            screentime demo-data <dir> [--logos <logos dir>]
+            screentime demo-data <dir> [--logos <logos dir>] [--days <n>]
                 An invented history for screenshots. Prints the variables to point the app at it.
                 --logos copies in the demo apps' logos from that folder (a mark, not usage).
             screentime where
