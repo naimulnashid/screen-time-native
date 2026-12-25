@@ -199,8 +199,8 @@ public sealed class AppsPage(PageContext ctx) : IPage
             VerticalAlignment = VerticalAlignment.Center,
             Visibility = _query.Length > 0 ? Visibility.Visible : Visibility.Collapsed,
         };
-        clear.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-        clear.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+        clear.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+        clear.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
         OnyxCursor.Hand(clear);
         Ui.SetTip(clear, "Clear search");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(clear, "Clear search");

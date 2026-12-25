@@ -131,7 +131,7 @@ public sealed partial class MainWindow : Window
         bar.ButtonInactiveBackgroundColor = Colors.Transparent;
         bar.ButtonForegroundColor = OnyxTheme.TextDimBrush.Color;
         bar.ButtonInactiveForegroundColor = OnyxTheme.TextFaintBrush.Color;
-        bar.ButtonHoverBackgroundColor = OnyxTheme.SurfaceHoverBrush.Color;
+        bar.ButtonHoverBackgroundColor = Ui.HoverOn(OnyxTheme.TopbarBrush.Color);
         bar.ButtonHoverForegroundColor = OnyxTheme.TextBrush.Color;
         bar.ButtonPressedBackgroundColor = OnyxTheme.BorderStrongBrush.Color;
         bar.ButtonPressedForegroundColor = OnyxTheme.TextBrush.Color;
@@ -452,7 +452,7 @@ public sealed partial class MainWindow : Window
             BorderBrush = OnyxTheme.TransparentBrush,
             Margin = new Thickness(2, 0, 0, 18),
         };
-        burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        burger.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
         burger.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.BorderStrongBrush;
         OnyxCursor.Hand(burger);
         burger.Click += (_, _) =>
@@ -508,6 +508,7 @@ public sealed partial class MainWindow : Window
         Brush ink = active ? new SolidColorBrush(bright) : OnyxTheme.TextDimBrush;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11 };
         row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 19, Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
+        TextBlock? caption = null;
         if (!collapsed)
         {
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -515,7 +516,8 @@ public sealed partial class MainWindow : Window
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.MaxWidth = 160;
             text.Children.Add(name);
-            text.Children.Add(Ui.Text(platform, TextStyle.Caption, 400, active ? new SolidColorBrush(bright) : OnyxTheme.TextFaintBrush, selectable: false));
+            caption = Ui.Text(platform, TextStyle.Caption, 400, active ? new SolidColorBrush(bright) : OnyxTheme.TextFaintBrush, selectable: false);
+            text.Children.Add(caption);
             row.Children.Add(text);
         }
         UIElement content = row;
@@ -546,7 +548,13 @@ public sealed partial class MainWindow : Window
             Background = active ? new SolidColorBrush(OnyxTheme.WithAlpha(accent, OnyxTheme.IsLight ? 0.10 : 0.16)) : OnyxTheme.TransparentBrush,
             BorderBrush = active ? new SolidColorBrush(OnyxTheme.WithAlpha(accent, OnyxTheme.IsLight ? 0.24 : 0.28)) : OnyxTheme.TransparentBrush,
         };
-        if (!active) button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        if (!active)
+        {
+            button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+            // Faint text is too weak on the hover fill.
+            button.PointerEntered += (_, _) => { if (caption is not null) caption.Foreground = OnyxTheme.TextDimBrush; };
+            button.PointerExited += (_, _) => { if (caption is not null) caption.Foreground = OnyxTheme.TextFaintBrush; };
+        }
         Ui.SetTip(button, $"{label} - {platform}{(problem is null ? "" : $" · {problem.Text}")}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{label}, {platform}{(problem is null ? "" : $", {problem.Text}")}");
         OnyxCursor.Hand(button);
@@ -595,8 +603,8 @@ public sealed partial class MainWindow : Window
                 CornerRadius = new CornerRadius(Ui.RadiusSmall),
                 BorderThickness = new Thickness(0),
             };
-            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
-            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.SurfaceHoverBrush;
+            tab.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
+            tab.Resources["ButtonBackgroundPressed"] = OnyxTheme.HoverFillBrush;
             var target = kind;
             OnyxCursor.Hand(tab);
             tab.Click += (_, _) => Navigate(new Route(target));
@@ -809,7 +817,7 @@ public sealed partial class MainWindow : Window
             Background = OnyxTheme.TransparentBrush,
             BorderBrush = OnyxTheme.BorderStrongBrush,
         };
-        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.SurfaceHoverBrush;
+        button.Resources["ButtonBackgroundPointerOver"] = OnyxTheme.HoverFillBrush;
         button.Resources["ButtonBorderBrushPointerOver"] = OnyxTheme.TextFaintBrush;
         OnyxCursor.Hand(button);
         return button;
