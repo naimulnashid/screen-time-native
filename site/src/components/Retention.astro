@@ -1,0 +1,124 @@
+---
+/** How much history each source keeps. Positions are on a 12-month track ending today. */
+const rows = [
+  { label: 'Windows', note: '7 days, and not which app was in front', fill: { left: 98, width: 2 }, device: 'windows' },
+  { label: 'Android', note: 'about 10 days of usage events', fill: { left: 97.3, width: 2.7 }, device: 'android' },
+  { label: 'After a Windows reset', note: 'everything on C: is gone', fill: null, device: 'windows' },
+  { label: 'Screen Time', note: 'everything since it started recording', fill: { left: 0, width: 100 }, device: 'windows', strong: true },
+];
+---
+
+<figure class="card retention" aria-labelledby="retention-title">
+  <div class="ret-head">
+    <span id="retention-title" class="ret-title">How much history survives</span>
+    <span class="ret-scale"><span>12 months ago</span><span>today</span></span>
+  </div>
+  {
+    rows.map((r) => (
+      <div class={`ret-row${r.strong ? ' strong' : ''}`} data-device={r.device}>
+        <div class="ret-label">
+          {r.label}
+          <small>{r.note}</small>
+        </div>
+        <div class="ret-track">
+          {r.fill ? (
+            <span class="ret-fill" style={`left:${r.fill.left}%;width:${r.fill.width}%`} />
+          ) : (
+            <span class="ret-empty">nothing</span>
+          )}
+        </div>
+      </div>
+    ))
+  }
+  <figcaption class="muted">Each bar is the stretch of days a source can still show you, on the last year.</figcaption>
+</figure>
+
+<style>
+  .retention {
+    display: grid;
+    gap: 14px;
+    margin: 0 0 var(--gap-grid);
+    padding: 24px 26px;
+  }
+
+  .ret-head,
+  .ret-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: center;
+  }
+
+  .ret-title {
+    font-weight: 600;
+  }
+
+  .ret-scale {
+    display: flex;
+    justify-content: space-between;
+    color: var(--text-faint);
+    font: var(--fs-caption) var(--font-mono);
+  }
+
+  .ret-label {
+    display: grid;
+    font-weight: 500;
+  }
+
+  .ret-label small {
+    color: var(--text-faint);
+    font-size: var(--fs-caption);
+    font-weight: 400;
+  }
+
+  .strong .ret-label {
+    color: var(--accent-bright);
+    font-weight: 650;
+  }
+
+  .ret-track {
+    position: relative;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--surface-inset);
+  }
+
+  .ret-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    transform-origin: right;
+    animation: ret-grow 900ms var(--ease) both;
+  }
+
+  .ret-empty {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-faint);
+    font: var(--fs-caption) var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  @keyframes ret-grow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  .retention figcaption {
+    font-size: var(--fs-small);
+  }
+
+  @media (max-width: 640px) {
+    .ret-head,
+    .ret-row {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+  }
+</style>

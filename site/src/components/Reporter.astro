@@ -1,0 +1,134 @@
+---
+/**
+ * The Android half's own app. Its screenshots are the README's,
+ * from an emulator with invented settings, dark or light by the visitor's theme.
+ */
+import Icon, { type IconName } from './Icon.astro';
+import Shot from './Shot.astro';
+import { screenshot } from '../lib/screenshots';
+import { LINKS } from '../lib/site';
+
+const points: { icon: IconName; text: string }[] = [
+  { icon: 'history', text: 'Sends the ten days or so Android still holds on its first sync, then adds to them every 6 hours, on <span class="keep">Wi-Fi</span> unless you allow mobile data.' },
+  { icon: 'cloudOff', text: 'Uploads through your own cloud inbox, sealed to your PC\'s key, so the inbox cannot read what it carries.' },
+  { icon: 'shield', text: 'Stores no usage of its own, and warns you before Android drops days it has not sent.' },
+  { icon: 'smartphone', text: 'Android 8.1 or newer, no root. Under <span class="keep">1 MB</span>, with no dependencies.' },
+];
+
+const shots = [
+  {
+    shot: 'android-reporter-setup',
+    caption: 'First launch',
+    alt: 'Screen Time Reporter on first launch: not set up yet, usage access required with a Grant button, and the fields for the PC\'s address and token',
+  },
+  {
+    shot: 'android-reporter-status',
+    caption: 'Syncing on its own',
+    alt: 'Screen Time Reporter working: synced 12 minutes ago through the cloud inbox, every 6 hours on Wi-Fi only, on a phone that keeps ten days, with a Sync now button',
+  },
+  {
+    shot: 'android-reporter-inbox',
+    caption: 'With the cloud inbox',
+    alt: "Screen Time Reporter's lower half: the cloud inbox on with the PC's key, the background sync interval from 1 hour to daily, the mobile data switch, and Full resync",
+  },
+];
+const sizes = '(min-width: 1480px) 260px, (min-width: 900px) 19vw, 30vw';
+---
+
+<section class="section" id="phone-app" data-device="android" aria-labelledby="phone-app-title">
+  <div class="container reporter">
+    <div class="copy">
+      <h2 id="phone-app-title">Screen Time Reporter, for Android.</h2>
+      <p class="lead">Only an app on the phone can read its usage events. This small one rebuilds them into screen time and sends it to your PC.</p>
+      <ul>{points.map((p) => <li><Icon name={p.icon} /><span set:html={p.text} /></li>)}</ul>
+      <div class="buttons">
+        <a class="button button-primary" href={LINKS.releases}><Icon name="download" /> Get the app</a>
+        <a class="button button-secondary" href={LINKS.phone}><Icon name="arrowRight" /> Phone setup</a>
+      </div>
+    </div>
+
+    <div class="phones">
+      {
+        shots.map((s) => (
+          <figure>
+            <Shot shot={screenshot(s.shot)} widths={[240, 360, 540, 800]} sizes={sizes} alt={s.alt} />
+            <figcaption>{s.caption}</figcaption>
+          </figure>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .reporter {
+    display: grid;
+    gap: 36px;
+  }
+
+  @media (min-width: 900px) {
+    .reporter {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+      gap: 48px;
+      align-items: center;
+    }
+  }
+
+  h2 {
+    /* A display size, as in every section head. */
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+
+  ul {
+    display: grid;
+    gap: 14px;
+    margin: 24px 0 28px;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+  }
+
+  li {
+    display: flex;
+    gap: 12px;
+  }
+
+  li :global(svg) {
+    width: 19px;
+    height: 19px;
+    flex: none;
+    margin-top: 4px;
+    color: var(--accent-bright);
+  }
+
+  li :global(.keep) {
+    white-space: nowrap;
+  }
+
+  .phones {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(12px, 1.6vw, 24px);
+  }
+
+  .phones :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    /* A bezel: the status bar's clock would touch the rounded corner. */
+    padding: clamp(5px, 0.6vw, 9px);
+    border: 1px solid var(--border-strong);
+    border-radius: clamp(16px, 2vw, 30px);
+    background: #000000;
+    box-shadow: var(--shadow-pop);
+  }
+
+  figcaption {
+    margin-top: 12px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: var(--fs-small);
+  }
+</style>

@@ -1,0 +1,135 @@
+---
+import Icon from './Icon.astro';
+import Shot from './Shot.astro';
+import { screenshot } from '../lib/screenshots';
+import { LINKS } from '../lib/site';
+
+const widths = [640, 960, 1280, 1600, 1920];
+// 88% of the container: 1480px less its gutters, or the window less them.
+const sizes = '(min-width: 1480px) 1240px, (min-width: 720px) calc(88vw - 72px), calc(100vw - 32px)';
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container">
+    <div class="hero-copy rise">
+      <h1 id="hero-title"><span class="line">Your screen time, per app,</span> <span class="line accent">kept for good.</span></h1>
+      <p class="hero-lead">
+        A native Windows app that records which app is in front, and for how long, and keeps every day on a drive that survives a reset.
+      </p>
+      <div class="buttons">
+        <a class="button button-primary" href={LINKS.download}>
+          <Icon name="download" />
+          Download for Windows
+        </a>
+        <a class="button button-secondary" href={LINKS.repo}>
+          <Icon name="github" />
+          View on GitHub
+        </a>
+      </div>
+      <ul class="hero-facts" aria-label="At a glance">
+        <li><Icon name="check" /> Free, MIT license</li>
+        <li><Icon name="check" /> Never window titles</li>
+        <li><Icon name="check" /> Windows 10 2004+ · x64</li>
+      </ul>
+    </div>
+
+    <figure class="shots rise" style="animation-delay: 80ms">
+      <div class="shot behind"><Shot shot={screenshot('phone-overview')} crop={1.5} widths={widths} sizes={sizes} eager alt="A phone's overview, in green: today's screen time, the daily average and unlocks, with the PC and the phone in the sidebar" /></div>
+      <div class="shot front"><Shot shot={screenshot('overview')} crop={1.5} widths={widths} sizes={sizes} eager alt="The app's overview on a PC, in violet: today's active time, the daily average and the total, then the daily trend and the start of the activity heat map" /></div>
+      <figcaption class="muted">The PC in front, a phone behind it. Every number is invented.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-top: clamp(28px, 2.6vw, 44px);
+    padding-bottom: clamp(36px, 3.4vw, 56px);
+    background:
+      radial-gradient(900px 560px at 4% -12%, var(--laptop-glow), transparent 70%),
+      radial-gradient(760px 560px at 100% 52%, var(--phone-glow), transparent 70%);
+  }
+
+  /* Two lines on wide screens, one phrase each; phones wrap within them. */
+  h1 {
+    font-size: clamp(2.3rem, 5.6vw, 4.4rem);
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1.04;
+  }
+
+  h1 .line {
+    display: block;
+  }
+
+  h1 .accent {
+    color: var(--accent-bright);
+  }
+
+  .hero-lead {
+    margin-top: 22px;
+    color: var(--text-dim);
+    font-size: var(--fs-h2);
+    line-height: 1.5;
+  }
+
+  .buttons {
+    margin-top: 30px;
+  }
+
+  .hero-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 22px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+    font-size: var(--fs-small);
+    font-weight: 500;
+  }
+
+  .hero-facts li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .hero-facts :global(svg) {
+    width: 16px;
+    height: 16px;
+    color: var(--accent-bright);
+  }
+
+  .shots {
+    position: relative;
+    margin: clamp(28px, 2.6vw, 44px) 0 0;
+    padding-top: 3.4%;
+  }
+
+  .shot :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .shot.front {
+    position: relative;
+    width: 88%;
+  }
+
+  .shot.behind {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 88%;
+  }
+
+  .shots figcaption {
+    margin-top: 14px;
+    font-size: var(--fs-small);
+  }
+</style>

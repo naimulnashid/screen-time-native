@@ -1,0 +1,176 @@
+---
+import Icon from './Icon.astro';
+
+const traps = [
+  {
+    key: 'windows',
+    name: 'Windows',
+    items: [
+      'Windows\' own usage log measures which processes ran, not which was in front: the sampler asks for the window itself.',
+      'Nothing is in front while the screen is locked and off: lock state comes from Windows\' session API.',
+      'A sleeping laptop is a gap, never usage: the trend does not draw it.',
+      'Signing out kills the sampler: the next start recovers its last span from a heartbeat.',
+      'Store apps all share one host process: the sampler looks past it to the app itself.',
+      'Time with no foreground window is kept as its own kind, not guessed.',
+    ],
+  },
+  {
+    key: 'android',
+    name: 'Android',
+    items: [
+      'Apps cover only about 0.76 of screen-on time: the headline comes from screen events.',
+      'The session open at sync time is real: it is counted, clipped to now.',
+      'A session longer than the sync overlap: the next read reaches back to its start.',
+      'Foreground-service time is not screen time: only foreground use counts.',
+      'Below Android 9 there are no screen events: those phones show time in apps.',
+    ],
+  },
+];
+---
+
+<section class="section" id="how" aria-labelledby="how-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="how-title">From the window in front to a chart, on your PC.</h2>
+      <p class="lead">Recorded as it happens, with every trap below handled. Left alone, each one would skew the totals.</p>
+    </div>
+
+    <ol class="flow" aria-label="The data path">
+      <li class="glow node" data-device="windows">
+        <span class="node-title"><Icon name="laptop" /> Sample</span>
+        <span class="muted">A sampler runs from sign-in, without administrator rights, and notes the window in front every 2 seconds.</span>
+      </li>
+      <li class="glow node">
+        <span class="node-title"><Icon name="fileText" /> Log</span>
+        <span class="muted">Each span goes to a small file, so a crash or a sign-out loses next to nothing.</span>
+      </li>
+      <li class="glow node">
+        <span class="node-title"><Icon name="database" /> SQLite</span>
+        <span class="muted">Every 15 minutes, or on <b>Sync now</b>, into a database on the drive you chose, with a backup beside it.</span>
+      </li>
+      <li class="glow node app">
+        <span class="node-title"><Icon name="appWindow" /> The app</span>
+        <span class="muted">Native WinUI 3. Its window, tray icon and sampler are separate, so closing one never stops the recording.</span>
+      </li>
+    </ol>
+
+    <div class="traps">
+      {
+        traps.map((t) => (
+          <article class="card trap" data-device={t.key}>
+            <h3>{t.name}: the {t.items.length} traps it handles</h3>
+            <ul>{t.items.map((item) => <li><Icon name="check" />{item}</li>)}</ul>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .flow {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .node {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 18px 20px;
+    font-size: var(--fs-body);
+  }
+
+  .node-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+  }
+
+  .node-title :global(svg) {
+    width: 20px;
+    height: 20px;
+    color: var(--accent-bright);
+  }
+
+  .app {
+    border-color: var(--accent);
+  }
+
+  /* The arrow to the next step: down on phones, right on wide screens. */
+  .node:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -12px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid var(--text-faint);
+    border-bottom: 2px solid var(--text-faint);
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  @media (min-width: 900px) {
+    .flow {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 28px;
+    }
+
+    .node:not(:last-child)::after {
+      left: auto;
+      right: -20px;
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%) rotate(-45deg);
+    }
+  }
+
+  .traps {
+    display: grid;
+    gap: var(--gap-grid);
+    margin-top: 28px;
+  }
+
+  @media (min-width: 900px) {
+    .traps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .trap {
+    border-top: 3px solid var(--accent);
+  }
+
+  .trap h3 {
+    margin-bottom: 14px;
+  }
+
+  .trap ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+    font-size: var(--fs-body);
+  }
+
+  .trap li {
+    display: flex;
+    gap: 10px;
+  }
+
+  .trap li :global(svg) {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    margin-top: 3px;
+    color: var(--accent-bright);
+  }
+</style>

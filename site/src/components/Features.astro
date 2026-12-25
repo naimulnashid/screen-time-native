@@ -1,0 +1,65 @@
+---
+import Icon, { type IconName } from './Icon.astro';
+import Retention from './Retention.astro';
+
+const features: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'monitor', title: 'Real foreground time', text: 'Which window is in front, every 2 seconds, and when the PC is locked or asleep. Not process uptime.' },
+  { icon: 'smartphone', title: 'Phones too', text: '<a href="#phone-app">Screen Time Reporter</a> sends a phone\'s screen-on time, unlocks and apps.' },
+  { icon: 'database', title: 'History that stays', text: 'Saved every 15 minutes to a drive you choose, with a consistent backup beside it.' },
+  { icon: 'copyCheck', title: 'Opens are visits', text: 'Switching away and straight back counts as one open, not two.' },
+  { icon: 'merge', title: 'Your own grouping', text: 'Rename, recolour, hide or merge any app, and give it your own logo.' },
+  { icon: 'layoutGrid', title: 'Every app, searchable', text: 'As a table or a grid of cards, each with a page of its own.' },
+  { icon: 'clock', title: 'Quietly in the tray', text: 'Today\'s time in its tooltip, and a notification if recording ever stops.' },
+  { icon: 'sun', title: 'Dark, light, bigger', text: 'Two themes, or follow Windows. Zoom from 50% to 200%, like a browser.' },
+];
+---
+
+<section class="section" id="features" aria-labelledby="features-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="features-title">Time in front of you, kept.</h2>
+      <p class="lead">Windows keeps no lasting record of which app you were using, and Android keeps about ten days. This keeps every day.</p>
+    </div>
+    <Retention />
+    <ul class="grid features">
+      {
+        features.map((f) => (
+          <li class="card">
+            <span class="icon-tile"><Icon name={f.icon} /></span>
+            <h3>{f.title}</h3>
+            <p class="muted" set:html={f.text} />
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  /* Eight cards: four and four, or pairs, never five and three. */
+  .features {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (max-width: 1100px) {
+    .features {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .features {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .features h3 {
+    margin-bottom: 6px;
+  }
+
+  .features p {
+    font-size: var(--fs-body);
+  }
+</style>

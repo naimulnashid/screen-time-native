@@ -3,6 +3,7 @@
 [![CI](https://github.com/naimulnashid/screen-time-native/actions/workflows/ci.yml/badge.svg)](https://github.com/naimulnashid/screen-time-native/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/naimulnashid/screen-time-native)](https://github.com/naimulnashid/screen-time-native/releases/latest)
 [![MIT license](https://img.shields.io/github/license/naimulnashid/screen-time-native)](LICENSE)
+[![Website](https://img.shields.io/badge/website-live-7C5CFF)](https://screen-time-native-site.vercel.app/)
 
 A native Windows app that keeps a **permanent history of which app you were
 using on this PC, and for how long**. Windows keeps no lasting record of it,
@@ -18,10 +19,14 @@ own screen time here through an encrypted cloud inbox.
 
 > **Status:** in active development, built for my own setup. Updates can change the database format, so back up the data folder before updating. It needs a data folder off the Windows drive (by default `D:\PersistentData\screen-time-native`).
 
-## Screenshots
+## Tour and screenshots
+
+[![Watch the tour: the overview with today's screen time, the daily average and the daily trend, under a play button](docs/tour.webp)](https://screen-time-native-site.vercel.app/#tour)
+
+**[Watch the tour](https://screen-time-native-site.vercel.app/#tour)** (1:50, narrated, with captions).
 
 Every page, top to bottom, on an invented history (`screentime demo-data`) -
-an invented laptop and phone, nobody's real usage. App logos are not shipped: `--logos` borrows the ones
+an invented laptop and phone, nobody's real usage, as in the tour. App logos are not shipped: `--logos` borrows the ones
 you have added, for the demo's own apps only, and a fresh install shows each
 app's colour swatch until you add some. Each image follows your GitHub theme.
 

@@ -1,0 +1,135 @@
+---
+import Icon from './Icon.astro';
+import { LINKS } from '../lib/site';
+
+const steps = [
+  { title: 'Download and extract', text: 'Get <code>ScreenTime-&lt;version&gt;-win-x64.zip</code> from the latest release. Everything it needs is inside.' },
+  { title: 'Run the installer script', text: 'In that folder: <code>powershell -ExecutionPolicy Bypass -File .\\Install.ps1</code>. No administrator approval at any step.' },
+  { title: 'Leave it recording', text: 'It starts at once and at every sign-in. Open <b>Screen Time</b> from the Start menu to see the charts.' },
+  { title: 'Add a phone, if you like', text: 'Install <a href="#phone-app">Screen Time Reporter</a>, then choose <b>Add a phone…</b> in the app\'s settings menu.' },
+];
+
+const needs = [
+  'Windows 10 (2004 or later) or 11, x64',
+  'A drive other than the Windows one, for the history',
+  'For phones: Android 8.1 or newer, and a free Supabase project',
+];
+---
+
+<section class="section" id="install" aria-labelledby="install-title">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="install-title">Four steps, no administrator.</h2>
+      <p class="lead">The README covers building from source, uninstalling, and moving the history.</p>
+    </div>
+    <div class="install">
+      <aside class="card needs">
+        <h3>You need</h3>
+        <ul>{needs.map((n) => <li><Icon name="check" />{n}</li>)}</ul>
+        <div class="buttons">
+          <a class="button button-primary" href={LINKS.download}><Icon name="download" /> Download</a>
+          <a class="button button-secondary" href={LINKS.setup}><Icon name="arrowRight" /> Setup guide</a>
+        </div>
+        <p class="alt">After a Windows reset, install it again and point it at the same folder. The history is still there.</p>
+      </aside>
+
+      <ol class="steps">
+        {
+          steps.map((s, i) => (
+            <li>
+              <span class="step-number" aria-hidden="true">{i + 1}</span>
+              <div>
+                <h3>{s.title}</h3>
+                <p class="muted" set:html={s.text} />
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+  .install {
+    display: grid;
+    gap: 40px;
+  }
+
+  /* Phones: the card first, after the heading. Wide screens: the steps on the
+     left, the card on the right. */
+  @media (min-width: 960px) {
+    .install {
+      grid-template-columns: 1.2fr 1fr;
+      align-items: start;
+    }
+
+    .steps {
+      order: -1;
+    }
+  }
+
+  .steps {
+    display: grid;
+    gap: 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .steps li {
+    display: flex;
+    gap: 16px;
+  }
+
+  .step-number {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    color: var(--accent-bright);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .steps h3 {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    margin: 5px 0 4px;
+  }
+
+  .needs {
+    display: grid;
+    gap: 16px;
+  }
+
+  .needs ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-dim);
+  }
+
+  .needs li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .needs li :global(svg) {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    color: var(--accent-bright);
+  }
+
+  .alt {
+    color: var(--text-faint);
+    font-size: var(--fs-small);
+  }
+</style>
