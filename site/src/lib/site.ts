@@ -12,6 +12,7 @@ const file = (path: string) => `${REPO}/blob/main/${path}`;
 
 export const SITE = {
   name: 'Screen Time',
+  // The headline of a shared link; the browser tab shows the name alone.
   title: 'Screen Time for Windows: per-app screen time, kept for good',
   description:
     'A native Windows app that keeps a permanent history of which app you were using, and for how long, ' +
