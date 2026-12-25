@@ -183,8 +183,22 @@ public sealed partial class MainWindow : Window
     {
         Maximize();
         Activate();
-        Rebuild(keepScroll: false);
+        if (_state.DataDir is null || !_state.HasData)
+        {
+            BuildPage();
+            return;
+        }
+        // The page itself waits for the shared data (colours, logos), whose
+        // Changed builds it: building it here too read all of history twice.
+        _pageHost.Content = SkeletonFor(_route);
+        _skeletonUp = true;
     }
+
+    /// <summary>Loads and draws the current page.</summary>
+    public void BuildPage() => Rebuild(keepScroll: false);
+
+    /// <summary>The skeleton of the page about to be built is already showing.</summary>
+    private bool _skeletonUp;
 
     private void Maximize()
     {
@@ -558,6 +572,7 @@ public sealed partial class MainWindow : Window
         // the new device's colours; until then its skeleton shows.
         var select = _state.SelectAsync(phoneId);
         _pageHost.Content = SkeletonFor(_route);
+        _skeletonUp = true;
         UpdateChrome();
         await select;
     }
@@ -992,6 +1007,8 @@ public sealed partial class MainWindow : Window
     private async void Rebuild(bool keepScroll)
     {
         var token = ++_buildToken;
+        var skeletonUp = _skeletonUp;
+        _skeletonUp = false;
         var offset = _scroller.VerticalOffset;
         _topBar.Visibility = _state.DataDir is null ? Visibility.Collapsed : Visibility.Visible;
 
@@ -1024,7 +1041,7 @@ public sealed partial class MainWindow : Window
             ApplyDebugView();
             return;
         }
-        if (fresh || _pageHost.Content is null) _pageHost.Content = SkeletonFor(_route);
+        if ((fresh && !skeletonUp) || _pageHost.Content is null) _pageHost.Content = SkeletonFor(_route);
         try
         {
             await Task.Run(page.Load);

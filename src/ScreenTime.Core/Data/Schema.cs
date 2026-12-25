@@ -53,7 +53,10 @@ public static class Schema
         );
 
         CREATE INDEX IF NOT EXISTS idx_seg_date ON windows_segments(local_date);
-        CREATE INDEX IF NOT EXISTS idx_seg_app  ON windows_segments(app_path, local_date);
+        -- No index by app (dropped in 0.10.4): every page reads all of history, so
+        -- it made them slower, and it was a tenth of each backup. The next
+        -- ingest gives the space back (UsageDb.Compact).
+        DROP INDEX IF EXISTS idx_seg_app;
 
         -- One row per ingest. The history survives only if the sampler and the
         -- ingest actually run, so a broken one must show.
@@ -156,7 +159,7 @@ public static class Schema
         );
 
         CREATE INDEX IF NOT EXISTS idx_android_seg_date ON android_segments(device_id, local_date);
-        CREATE INDEX IF NOT EXISTS idx_android_seg_pkg  ON android_segments(device_id, package_name, local_date);
+        DROP INDEX IF EXISTS idx_android_seg_pkg;
 
         -- Screen-on and unlocked spans. Unlocked is a SUBSET of screen-on:
         -- always filter kind. in_flight marks a span still open when the phone

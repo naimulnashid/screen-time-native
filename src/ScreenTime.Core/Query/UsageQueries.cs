@@ -159,47 +159,17 @@ public sealed class UsageQueries(string databasePath, string? coloursPath = null
         (int)(long)(Scalar(db, "SELECT COUNT(DISTINCT local_date) FROM windows_segments WHERE kind <> 'gap' AND local_date >= $p0 AND local_date <= $p1", from, to) ?? 0L);
 
     /// <summary>
-    /// Active time per day with data. A day holding locked or unknown time but
-    /// no app time is still a RECORDED day, at zero - the sampler was running.
-    /// </summary>
-    private static List<DailyPoint> Daily(SqliteConnection db, string from, string to)
-    {
-        var rows = Rows(db, """
-            SELECT local_date, SUM(CASE WHEN kind = 'app' THEN duration_ms ELSE 0 END)
-              FROM windows_segments
-             WHERE kind <> 'gap' AND local_date >= $p0 AND local_date <= $p1
-             GROUP BY local_date
-            """, r => (r.GetString(0), L(r, 1)), from, to);
-        return Days.Fill(rows);
-    }
-
-    /// <summary>
     /// Every app span in the window, across EVERY app, keyed by resolved app -
     /// visits are stitched by global adjacency, which one app's rows alone
-    /// cannot judge. A span cut at an hour edge is put back together here.
+    /// cannot judge. A span cut at an hour edge is put back together (SessionRows).
     /// </summary>
-    private static List<RawSession> Sessions(SqliteConnection db, string from, string to, Func<string, Named> resolve) =>
-        Rows(db, """
-            SELECT app_path, session_start_utc, MAX(end_utc)
-              FROM windows_segments
-             WHERE kind = 'app' AND local_date >= $p0 AND local_date <= $p1
-             GROUP BY app_path, session_start_utc
-            """, r => (Path: r.GetString(0), S: r.GetString(1), E: r.GetString(2)), from, to)
-            .Select(x => new RawSession(resolve(x.Path).Key, Epoch(x.S), Epoch(x.E)))
-            .ToList();
-
-    private static long Epoch(string iso) => Time.TryParse(iso, out var t) ? new DateTimeOffset(t).ToUnixTimeMilliseconds() : 0;
-
-    /// <summary>Where each span began, read off its FIRST row: the stored local buckets, not recomputed.</summary>
-    private static Dictionary<long, SessionBucket> SessionStarts(SqliteConnection db, string from, string to)
+    private static List<RawSession> Sessions(SqliteConnection db, string from, string to, Func<string, Named> resolve, Dictionary<long, SessionBucket>? starts = null)
     {
-        var map = new Dictionary<long, SessionBucket>();
-        foreach (var (s, d, h) in Rows(db, """
-            SELECT session_start_utc, local_date, local_hour FROM windows_segments
-             WHERE kind = 'app' AND start_utc = session_start_utc AND local_date >= $p0 AND local_date <= $p1
-            """, r => (r.GetString(0), r.GetString(1), r.GetInt32(2)), from, to))
-            map[Epoch(s)] = new SessionBucket(d, h);
-        return map;
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = $"SELECT app_path, {SessionRows.Columns} FROM windows_segments WHERE kind = 'app' AND local_date >= $from AND local_date <= $to";
+        cmd.Parameters.AddWithValue("$from", from);
+        cmd.Parameters.AddWithValue("$to", to);
+        return SessionRows.Read(cmd, app => resolve(app).Key, starts);
     }
 
     // ---- Overview ---------------------------------------------------------------------------
@@ -219,13 +189,38 @@ public sealed class UsageQueries(string databasePath, string? coloursPath = null
         var resolve = Resolver(db);
         var first = Scalar(db, "SELECT MIN(local_date) FROM windows_segments WHERE kind <> 'gap'") as string;
 
-        var kinds = Kinds(db, from, newest);
-        var days = DaysWithData(db, from, newest);
-        var latest = (long)(Scalar(db, "SELECT COALESCE(SUM(duration_ms), 0) FROM windows_segments WHERE kind = 'app' AND local_date = $p0", newest) ?? 0L);
-        var daily = Daily(db, from, newest);
-
-        var hourly = Rows(db, "SELECT local_hour, SUM(duration_ms) FROM windows_segments WHERE kind = 'app' AND local_date >= $p0 AND local_date <= $p1 GROUP BY local_hour",
-            r => (r.GetInt32(0), L(r, 1)), from, newest).ToDictionary(x => x.Item1, x => x.Item2);
+        // Everything but the opens comes from this one read of all history: each
+        // figure as its own query read the same rows again. Kinds are summed as
+        // in Kinds(): gap is never active, and unknown stays its own.
+        long active = 0, locked = 0, unknown = 0, gap = 0, latest = 0;
+        var perDay = new Dictionary<string, long>();
+        var hourly = new Dictionary<int, long>();
+        var perApp = new Dictionary<(string Date, string Path), long>();
+        foreach (var (d, h, kind, path, ms) in Rows(db, "SELECT local_date, local_hour, kind, app_path, SUM(duration_ms) FROM windows_segments GROUP BY local_date, local_hour, kind, app_path",
+                     r => (r.GetString(0), r.GetInt32(1), r.GetString(2), r.GetString(3), L(r, 4))))
+        {
+            var app = kind == "app";
+            if (app) perApp[(d, path)] = perApp.GetValueOrDefault((d, path)) + ms;
+            if (kind != "gap") perDay[d] = perDay.GetValueOrDefault(d) + (app ? ms : 0);
+            if (app && d == newest) latest += ms;
+            if (string.CompareOrdinal(d, from) < 0 || string.CompareOrdinal(d, newest) > 0) continue;
+            switch (kind)
+            {
+                case "app":
+                    active += ms;
+                    hourly[h] = hourly.GetValueOrDefault(h) + ms;
+                    break;
+                case "locked": locked += ms; break;
+                case "gap": gap += ms; break;
+                default: unknown += ms; break;
+            }
+        }
+        var kinds = new KindTotals(active, locked, unknown, gap);
+        // A day holding locked or unknown time but no app time is still a
+        // RECORDED day, at zero - the sampler was running.
+        List<DailyPoint> DailyFrom(string start) => Days.Fill(perDay.Where(x => string.CompareOrdinal(x.Key, start) >= 0).Select(x => (x.Key, x.Value)));
+        var days = perDay.Keys.Count(d => string.CompareOrdinal(d, from) >= 0);
+        var daily = DailyFrom(from);
 
         // The two stacked charts, each ranked by its OWN measure: the apps you
         // spend longest in are not the ones you open most. Read over all
@@ -234,17 +229,17 @@ public sealed class UsageQueries(string databasePath, string? coloursPath = null
         var names = new Dictionary<string, string>();
         var time = new List<StackInput>();
         var appKeys = new HashSet<string>();
-        foreach (var (d, path, ms) in Rows(db, "SELECT local_date, app_path, SUM(duration_ms) FROM windows_segments WHERE kind = 'app' GROUP BY local_date, app_path",
-                     r => (r.GetString(0), r.GetString(1), L(r, 2))))
+        foreach (var ((d, path), ms) in perApp.OrderBy(x => x.Key.Date, StringComparer.Ordinal).ThenBy(x => x.Key.Path, StringComparer.Ordinal))
         {
             var n = resolve(path);
             names[n.Key] = n.Name;
             time.Add(new StackInput(d, n.Key, ms));
             if (string.CompareOrdinal(d, from) >= 0) appKeys.Add(n.Key);
         }
-        var visits = Visits.Stitch(Sessions(db, all, newest, resolve));
-        var opens = Visits.OpensByDay(visits, SessionStarts(db, all, newest));
-        var recorded = (from == all ? daily : Daily(db, all, newest)).Where(p => p.Ms is not null).Select(p => p.Date).ToList();
+        var starts = new Dictionary<long, SessionBucket>();
+        var visits = Visits.Stitch(Sessions(db, all, newest, resolve, starts));
+        var opens = Visits.OpensByDay(visits, starts);
+        var recorded = (from == all ? daily : DailyFrom(all)).Where(p => p.Ms is not null).Select(p => p.Date).ToList();
 
         Dictionary<int, StackData> Ranged(List<StackInput> rows) => Scope.Ranges.ToDictionary(d => d, d =>
         {
@@ -349,9 +344,10 @@ public sealed class UsageQueries(string databasePath, string? coloursPath = null
         }
         if (app is null || ms <= 0) return null;
 
-        var visits = Visits.Stitch(Sessions(db, from, newest, resolve));
+        var starts = new Dictionary<long, SessionBucket>();
+        var visits = Visits.Stitch(Sessions(db, from, newest, resolve, starts));
         var (count, median, longest) = Visits.Stats(visits, key);
-        var (opensByDate, opensByHour) = Visits.OpenBuckets(visits, key, SessionStarts(db, from, newest));
+        var (opensByDate, opensByHour) = Visits.OpenBuckets(visits, key, starts);
         var dates = byDate.Keys.Order(StringComparer.Ordinal).ToList();
 
         return new AppDetail(app.Key, app.Name, app.BaseName, app.System, ms, count, dates.Count, all > 0 ? (double)ms / all * 100 : 0,
@@ -426,16 +422,24 @@ public sealed class UsageQueries(string databasePath, string? coloursPath = null
 
     // ---- Sync Status -------------------------------------------------------------------------
 
+    private const string RunColumns = "id, started_at, finished_at, status, rows_read, rows_inserted, rows_skipped, backup_status, duration_ms, error";
+
+    private static SyncRun Run(SqliteDataReader r) => new(r.GetInt64(0), r.GetString(1), S(r, 2), r.GetString(3), L(r, 4), L(r, 5), L(r, 6), S(r, 7), r.IsDBNull(8) ? null : r.GetInt64(8), S(r, 9));
+
+    private static long Failures(SqliteConnection db) =>
+        (long)(Scalar(db, "SELECT COUNT(*) FROM sync_log WHERE status = 'failed' AND id > COALESCE((SELECT MAX(id) FROM sync_log WHERE status = 'success'), 0)") ?? 0L);
+
+    /// <summary>The newest save and how many have failed in a row, without <see cref="Sync"/>'s totals over all history.</summary>
+    public SaveHealth Saves() => With(db =>
+        new SaveHealth(Rows(db, $"SELECT {RunColumns} FROM sync_log ORDER BY id DESC LIMIT 1", Run).FirstOrDefault(), Failures(db)));
+
     public SyncData Sync(int limit = 25, int offset = 0) => With(db =>
     {
-        static SyncRun Run(SqliteDataReader r) => new(r.GetInt64(0), r.GetString(1), S(r, 2), r.GetString(3), L(r, 4), L(r, 5), L(r, 6), S(r, 7), r.IsDBNull(8) ? null : r.GetInt64(8), S(r, 9));
-        const string Columns = "id, started_at, finished_at, status, rows_read, rows_inserted, rows_skipped, backup_status, duration_ms, error";
-
-        var runs = Rows(db, $"SELECT {Columns} FROM sync_log ORDER BY id DESC LIMIT $p0 OFFSET $p1", Run, limit, offset);
+        var runs = Rows(db, $"SELECT {RunColumns} FROM sync_log ORDER BY id DESC LIMIT $p0 OFFSET $p1", Run, limit, offset);
         var total = (long)(Scalar(db, "SELECT COUNT(*) FROM sync_log") ?? 0L);
-        var last = Rows(db, $"SELECT {Columns} FROM sync_log WHERE status = 'success' ORDER BY id DESC LIMIT 1", Run).FirstOrDefault();
+        var last = Rows(db, $"SELECT {RunColumns} FROM sync_log WHERE status = 'success' ORDER BY id DESC LIMIT 1", Run).FirstOrDefault();
         double? hours = last?.FinishedAt is { } f && Time.TryParse(f, out var t) ? Math.Max(0, (DateTime.UtcNow - t).TotalHours) : null;
-        var failures = (long)(Scalar(db, "SELECT COUNT(*) FROM sync_log WHERE status = 'failed' AND id > COALESCE((SELECT MAX(id) FROM sync_log WHERE status = 'success'), 0)") ?? 0L);
+        var failures = Failures(db);
 
         var span = Rows(db, "SELECT MIN(local_date), MAX(local_date) FROM windows_segments WHERE kind <> 'gap'", r => (S(r, 0), S(r, 1))).First();
         var stored = span.Item1 is null ? KindTotals.Empty : Kinds(db, "0000-00-00", "9999-99-99");

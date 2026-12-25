@@ -42,9 +42,38 @@ public static class Time
     {
         utc = default;
         if (string.IsNullOrWhiteSpace(iso)) return false;
+        if (TryParseOwn(iso, out utc)) return true;
         if (!DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)) return false;
         utc = DateTime.SpecifyKind(t, DateTimeKind.Utc);
         return true;
+    }
+
+    /// <summary>
+    /// The one shape <see cref="Iso"/> writes, read digit by digit: a page parses
+    /// two for every session in history. Anything else is the general parser's.
+    /// </summary>
+    private static bool TryParseOwn(string s, out DateTime utc)
+    {
+        utc = default;
+        if (s.Length != 24 || s[4] != '-' || s[7] != '-' || s[10] != 'T' || s[13] != ':' || s[16] != ':' || s[19] != '.' || s[23] != 'Z') return false;
+        int year = Digits(s, 0, 4), month = Digits(s, 5, 2), day = Digits(s, 8, 2);
+        int hour = Digits(s, 11, 2), minute = Digits(s, 14, 2), second = Digits(s, 17, 2), ms = Digits(s, 20, 3);
+        if (year < 1 || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month)
+            || hour is < 0 or > 23 || minute is < 0 or > 59 || second is < 0 or > 59 || ms < 0) return false;
+        utc = new DateTime(year, month, day, hour, minute, second, ms, DateTimeKind.Utc);
+        return true;
+    }
+
+    /// <summary>The number in <paramref name="count"/> digits, or -1 when one is not a digit.</summary>
+    private static int Digits(string s, int at, int count)
+    {
+        var n = 0;
+        for (var i = at; i < at + count; i++)
+        {
+            if (!char.IsAsciiDigit(s[i])) return -1;
+            n = n * 10 + (s[i] - '0');
+        }
+        return n;
     }
 
     /// <summary>

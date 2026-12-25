@@ -271,17 +271,17 @@ public sealed class TrayProcess : IDisposable
         {
             Open();
             var queries = _queries;
-            var (sampler, sync, latest) = await Task.Run(() =>
+            var (sampler, saves, latest) = await Task.Run(() =>
             {
                 var status = SamplerStatus.Read(AppPaths.SamplerDir);
-                if (queries is null || !queries.DatabaseExists) return (status, (SyncData?)null, ((string? Date, long Ms))default);
-                return (status, queries.Sync(10), queries.Latest());
+                if (queries is null || !queries.DatabaseExists) return (status, (SaveHealth?)null, ((string? Date, long Ms))default);
+                return (status, queries.Saves(), queries.Latest());
             });
-            _tray.ShowStatus(StatusLine(latest, sampler.Alive, sync?.ConsecutiveFailures ?? 0));
+            _tray.ShowStatus(StatusLine(latest, sampler.Alive, saves?.ConsecutiveFailures ?? 0));
             // Afresh: CheckHealth may save, and must not write back a zoom or
             // theme the window has changed since.
             _settings = UiSettings.Load();
-            CheckHealth(sampler, sync);
+            CheckHealth(sampler, saves);
         }
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
         {
@@ -298,10 +298,10 @@ public sealed class TrayProcess : IDisposable
     /// sampler that has stopped is the failure that matters most here: nothing
     /// backfills, so every minute it is down is a minute lost for good.
     /// </summary>
-    private void CheckHealth(SamplerStatus sampler, SyncData? sync)
+    private void CheckHealth(SamplerStatus sampler, SaveHealth? saves)
     {
         if (!_settings.NotifyProblems) return;
-        var newest = sync?.Runs.FirstOrDefault();
+        var newest = saves?.Newest;
         if (newest is { Status: "failed" } && newest.Id > _settings.NotifiedFailureId)
         {
             _settings.NotifiedFailureId = newest.Id;

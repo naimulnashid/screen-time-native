@@ -174,6 +174,7 @@ public static partial class Ingest
             if (oldest is not null && UsageDb.GetMeta(db, "native_first_utc") is null)
                 UsageDb.SetMeta(db, "native_first_utc", oldest);
 
+            UsageDb.Compact(db);
             UsageDb.Checkpoint(db);
             string? backup = null;
             var lastBackup = UsageDb.GetMeta(db, "last_backup_utc");

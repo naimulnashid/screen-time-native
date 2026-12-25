@@ -213,6 +213,9 @@ public sealed record SyncRun(
     long? DurationMs,
     string? Error);
 
+/// <summary>How the saves are going, which is all the tray asks of the run log.</summary>
+public sealed record SaveHealth(SyncRun? Newest, long ConsecutiveFailures);
+
 public sealed record SyncData(
     IReadOnlyList<SyncRun> Runs,
     long TotalRuns,

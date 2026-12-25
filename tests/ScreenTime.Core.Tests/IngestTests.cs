@@ -25,6 +25,44 @@ public class IngestTests
         Assert.Equal("2026-09-30T12:00:00.000Z", Time.Iso(new DateTime(2026, 9, 30, 12, 0, 0, DateTimeKind.Utc)));
     }
 
+    [Theory]
+    [InlineData("2026-09-30T12:34:56.789Z", true)]
+    [InlineData("2024-02-29T00:00:00.000Z", true)]
+    [InlineData("2026-02-29T00:00:00.000Z", false)]
+    [InlineData("2026-13-01T00:00:00.000Z", false)]
+    [InlineData("2026-09-30T12:34:5x.789Z", false)]
+    public void AStoredInstantReadsBackAsItself(string iso, bool valid)
+    {
+        Assert.Equal(valid, Time.TryParse(iso, out var t));
+        if (valid) Assert.Equal((iso, DateTimeKind.Utc), (Time.Iso(t), t.Kind));
+    }
+
+    [Fact]
+    public void AnInstantInAnotherShapeStillReads()
+    {
+        Assert.True(Time.TryParse("2026-09-30T18:00:00+06:00", out var t));
+        Assert.Equal("2026-09-30T12:00:00.000Z", Time.Iso(t));
+    }
+
+    [Fact]
+    public void ADroppedIndexGivesItsSpaceBackAndKeepsEveryRow()
+    {
+        using var t = new TestDb();
+        using var db = UsageDb.Open(t.DbPath, allowSystemDrive: true);
+        UsageDb.InsertSegments(db, Enumerable.Range(0, 20_000).SelectMany(i => Time.Segments(TestDb.Span(TestDb.Noon(9).AddSeconds(i * 2), TestDb.Noon(9).AddSeconds(i * 2 + 1), app: Code))));
+        UsageDb.Exec(db, "CREATE INDEX idx_seg_app ON windows_segments(app_path, local_date)");
+        Assert.False(UsageDb.Compact(db));
+        var rows = UsageDb.Scalar(db, "SELECT COUNT(*) || ':' || SUM(id) || ':' || SUM(duration_ms) FROM windows_segments");
+        var pages = (long)UsageDb.Scalar(db, "PRAGMA page_count")!;
+
+        UsageDb.Exec(db, Schema.Sql);
+        Assert.True(UsageDb.Compact(db));
+        Assert.True((long)UsageDb.Scalar(db, "PRAGMA page_count")! < pages * 9 / 10);
+        Assert.Equal(rows, UsageDb.Scalar(db, "SELECT COUNT(*) || ':' || SUM(id) || ':' || SUM(duration_ms) FROM windows_segments"));
+        Assert.Equal("wal", UsageDb.Scalar(db, "PRAGMA journal_mode"));
+        Assert.False(UsageDb.Compact(db));
+    }
+
     private static void WriteDay(string dir, DateTime localDay, params Span[] spans)
     {
         var lines = string.Concat(spans.Select(s => System.Text.Json.JsonSerializer.Serialize(s) + "\n"));

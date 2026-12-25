@@ -75,8 +75,6 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
 
     private static string? S(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
 
-    private static long Epoch(string iso) => Time.TryParse(iso, out var t) ? new DateTimeOffset(t).ToUnixTimeMilliseconds() : 0;
-
     /// <summary>JavaScript's Math.round, which the web's averages use: halves go up.</summary>
     private static long Round(double x) => (long)Math.Floor(x + 0.5);
 
@@ -152,7 +150,7 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
             """, r => (r.GetString(0), r.GetInt32(1), r.GetString(2), r.GetString(3)), DeviceId, from, to))
         {
             if (!groups.TryGetValue((d, h), out var list)) groups[(d, h)] = list = [];
-            list.Add((Epoch(s), Epoch(e)));
+            list.Add((SessionRows.Epoch(s), SessionRows.Epoch(e)));
         }
         return groups.Select(g => (g.Key.Item1, g.Key.Item2, UnionMs(g.Value))).Where(x => x.Item3 > 0).ToList();
     }
@@ -224,25 +222,14 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
     /// stitched by global adjacency (View/Visits.cs). A session cut at an hour
     /// edge is put back together here.
     /// </summary>
-    private List<RawSession> Sessions(SqliteConnection db, string from, string to, Func<string, Named> resolve) =>
-        Rows(db, """
-            SELECT package_name, session_start_utc, MAX(end_utc) FROM android_segments
-             WHERE device_id = $p0 AND local_date >= $p1 AND local_date <= $p2
-             GROUP BY package_name, session_start_utc
-            """, r => (P: r.GetString(0), S: r.GetString(1), E: r.GetString(2)), DeviceId, from, to)
-            .Select(x => new RawSession(resolve(x.P).Key, Epoch(x.S), Epoch(x.E)))
-            .ToList();
-
-    /// <summary>Where each session began, read off its FIRST row: the phone's local buckets, never recomputed here.</summary>
-    private Dictionary<long, SessionBucket> SessionStarts(SqliteConnection db, string from, string to)
+    private List<RawSession> Sessions(SqliteConnection db, string from, string to, Func<string, Named> resolve, Dictionary<long, SessionBucket>? starts = null)
     {
-        var map = new Dictionary<long, SessionBucket>();
-        foreach (var (s, d, h) in Rows(db, """
-            SELECT session_start_utc, local_date, local_hour FROM android_segments
-             WHERE device_id = $p0 AND start_utc = session_start_utc AND local_date >= $p1 AND local_date <= $p2
-            """, r => (r.GetString(0), r.GetString(1), r.GetInt32(2)), DeviceId, from, to))
-            map[Epoch(s)] = new SessionBucket(d, h);
-        return map;
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = $"SELECT package_name, {SessionRows.Columns} FROM android_segments WHERE device_id = $device AND local_date >= $from AND local_date <= $to";
+        cmd.Parameters.AddWithValue("$device", DeviceId);
+        cmd.Parameters.AddWithValue("$from", from);
+        cmd.Parameters.AddWithValue("$to", to);
+        return SessionRows.Read(cmd, app => resolve(app).Key, starts);
     }
 
     /// <summary>
@@ -311,8 +298,9 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
             names[n.Key] = n.Name;
             time.Add(new StackInput(d, n.Key, ms));
         }
-        var visits = Visits.Stitch(Sessions(db, all, newest, resolve));
-        var opens = Visits.OpensByDay(visits, SessionStarts(db, all, newest));
+        var starts = new Dictionary<long, SessionBucket>();
+        var visits = Visits.Stitch(Sessions(db, all, newest, resolve, starts));
+        var opens = Visits.OpensByDay(visits, starts);
         var homes = opens.Select(o => o.Id).Where(IsHome).Distinct().ToList();
         opens = [.. opens.Where(o => !IsHome(o.Id))];
         var recordedAll = from == all ? daily : Days.Fill(Headline(db, screen, all, newest).GroupBy(b => b.Date).Select(g => (g.Key, g.Sum(b => b.Ms))));
@@ -436,9 +424,10 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
         if (ms <= 0) return null;
         var app = resolve(key);
 
-        var visits = Visits.Stitch(Sessions(db, from, newest, resolve));
+        var starts = new Dictionary<long, SessionBucket>();
+        var visits = Visits.Stitch(Sessions(db, from, newest, resolve, starts));
         var (count, median, longest) = Visits.Stats(visits, key);
-        var (opensByDate, opensByHour) = Visits.OpenBuckets(visits, key, SessionStarts(db, from, newest));
+        var (opensByDate, opensByHour) = Visits.OpenBuckets(visits, key, starts);
         var dates = byDate.Keys.Order(StringComparer.Ordinal).ToList();
         var renames = Renames.Read(db, DeviceId);
         var labels = Rows(db, "SELECT package_name, label FROM android_apps WHERE device_id = $p0", r => (r.GetString(0), r.GetString(1)), DeviceId)

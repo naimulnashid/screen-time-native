@@ -255,6 +255,21 @@ public sealed class PhoneTests
     }
 
     [Fact]
+    public void OneAppInTwoProfilesAtOnceIsOneSession()
+    {
+        using var t = new TestDb();
+        PhoneIngest.Ingest(t.Conn, Upload(36,
+            [
+                new { start = T0, end = T0 + 5 * 60_000, packageName = "com.example.a", userProfile = 0 },
+                new { start = T0, end = T0 + 10 * 60_000, packageName = "com.example.a", userProfile = 10 },
+            ],
+            [new { start = T0, end = T0 + 10 * 60_000, kind = "screen_on" }]));
+        var app = new PhoneQueries(t.DbPath, Device).AppDetailFor("com.example.a", Scope.All)!;
+        Assert.Equal(1, app.Opens);
+        Assert.Equal(10 * 60_000L, app.LongestMs);
+    }
+
+    [Fact]
     public void APhonesRenameAndMergeAreItsOwn()
     {
         using var t = new TestDb();

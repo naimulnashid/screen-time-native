@@ -274,14 +274,17 @@ public sealed class AppState : IDisposable
                 return;
             }
             var logos = Logos.Folder;
+            var known = onlyIfChanged ? _signature : null;
             var result = await Task.Run(() =>
             {
                 var signature = Signature(queries.DatabasePath);
-                var names = queries.AppNamesByKey();
+                // Unchanged: only what is shown outside the page is read again.
+                var same = signature == known;
                 return (Signature: signature,
-                    Colors: queries.ColorMap(),
-                    Overrides: queries.ColorOverrideMap(),
-                    Icons: AppIcons.Map(logos, names.Values.Select(v => (v.Name, v.Base))),
+                    Same: same,
+                    Colors: same ? [] : queries.ColorMap(),
+                    Overrides: same ? [] : queries.ColorOverrideMap(),
+                    Icons: same ? [] : AppIcons.Map(logos, queries.AppNamesByKey().Values.Select(v => (v.Name, v.Base))),
                     Sync: pc.Sync(10),
                     Latest: pc.Latest(),
                     Phones: PhoneQueries.Devices(pc.DatabasePath),
@@ -295,7 +298,7 @@ public sealed class AppState : IDisposable
             // A phone's first upload adds it to the sidebar without a restart.
             Phones = result.Phones;
             CheckHealth();
-            if (!(onlyIfChanged && result.Signature == _signature))
+            if (!result.Same)
             {
                 _signature = result.Signature;
                 Colors = result.Colors;

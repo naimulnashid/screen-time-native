@@ -155,6 +155,26 @@ public static class UsageDb
     }
 
     /// <summary>
+    /// Rewrites the file without its empty pages, once a tenth of it is empty:
+    /// after a dropped index, in practice. Backups copy empty pages too. VACUUM
+    /// lands whole or not at all; one that cannot run now waits for the next ingest.
+    /// </summary>
+    public static bool Compact(SqliteConnection conn)
+    {
+        try
+        {
+            var free = (long)(Scalar(conn, "PRAGMA freelist_count;") ?? 0L);
+            if (free < 256 || free * 10 < (long)(Scalar(conn, "PRAGMA page_count;") ?? 0L)) return false;
+            Exec(conn, "VACUUM;");
+            return true;
+        }
+        catch (SqliteException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// A consistent copy through SQLite's backup API - never a file copy, which
     /// can be torn mid-write and misses the WAL. Written beside the target and
     /// swapped in, so a crash mid-backup cannot leave the restore source half
