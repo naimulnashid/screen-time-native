@@ -222,16 +222,46 @@ public sealed class AppState : IDisposable
         });
     }
 
-    private int _reloading;
+    // UI thread only.
+    private bool _reloading, _again, _againAlways;
 
     /// <summary>
     /// Re-reads the shared data. With <paramref name="onlyIfChanged"/>, a write
     /// that changed nothing a page shows (a checkpoint, an ingest that found
     /// nothing new) does not rebuild the page.
     /// </summary>
+    /// <remarks>
+    /// Asked for while one is running, it runs again after it, never not at all:
+    /// the one running may have read before the rename, or for the device just
+    /// left, whose colours and logos a phone's pages then kept (0.10.3).
+    /// </remarks>
     public async Task ReloadAsync(bool onlyIfChanged = false)
     {
-        if (Interlocked.Exchange(ref _reloading, 1) == 1) return;
+        if (_reloading)
+        {
+            _again = true;
+            _againAlways |= !onlyIfChanged;
+            return;
+        }
+        _reloading = true;
+        try
+        {
+            do
+            {
+                _again = _againAlways = false;
+                await ReadAsync(onlyIfChanged);
+                onlyIfChanged = !_againAlways;
+            }
+            while (_again);
+        }
+        finally
+        {
+            _reloading = false;
+        }
+    }
+
+    private async Task ReadAsync(bool onlyIfChanged)
+    {
         try
         {
             Sampler = SamplerStatus.Read(AppPaths.SamplerDir);
@@ -257,6 +287,9 @@ public sealed class AppState : IDisposable
                     Phones: PhoneQueries.Devices(pc.DatabasePath),
                     PhoneHours: (queries as PhoneQueries)?.HoursSinceSuccess());
             });
+            // Another device was chosen meanwhile: this is the last one's data,
+            // and choosing it has asked for its own read.
+            if (!ReferenceEquals(queries, Current)) return;
             Sync = result.Sync;
             PhoneHoursSinceSuccess = result.PhoneHours;
             // A phone's first upload adds it to the sidebar without a restart.
@@ -276,10 +309,6 @@ public sealed class AppState : IDisposable
         catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
         {
             // Mid-write, or the drive is gone: the next change tries again.
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _reloading, 0);
         }
     }
 
