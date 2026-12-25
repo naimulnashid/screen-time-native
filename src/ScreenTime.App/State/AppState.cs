@@ -85,7 +85,7 @@ public sealed class AppState : IDisposable
     {
         if (Phone is { } phone && DataDir is { } dir)
         {
-            PhoneQueries = new PhoneQueries(AppPaths.DatabasePath(dir), phone.Id, AppPaths.PhoneColoursPath(dir, phone.Slug));
+            PhoneQueries = new PhoneQueries(_databasePath, phone.Id, AppPaths.PhoneColoursPath(dir, phone.Slug));
             Logos.SetFolder(AppPaths.PhoneLogosDir(dir, phone.Slug));
         }
         else
@@ -162,6 +162,19 @@ public sealed class AppState : IDisposable
 
     public void OnUi(Action action) => _ui.TryEnqueue(() => action());
 
+    private string _databasePath = "";
+
+    /// <summary>
+    /// The database to read. With settings.json unreadable, the default path:
+    /// pages then say there is no data, where a crash would say nothing. Every
+    /// write asks <see cref="LiveFolder.Open"/>, which refuses to guess.
+    /// </summary>
+    private static string ReadablePath(string dataDir)
+    {
+        try { return AppPaths.DatabasePath(dataDir); }
+        catch (IOException) { return Path.Combine(AppPaths.DefaultLiveDir(dataDir), "screen-time.db"); }
+    }
+
     /// <summary>(Re)reads where the data folder is, and watches its database.</summary>
     public void Open()
     {
@@ -174,15 +187,16 @@ public sealed class AppState : IDisposable
             return;
         }
         Device = DeviceSettings.Load(DataDir);
-        Queries = new UsageQueries(AppPaths.DatabasePath(DataDir), AppPaths.ColoursPath(DataDir));
-        Phones = PhoneQueries.Devices(AppPaths.DatabasePath(DataDir));
+        _databasePath = ReadablePath(DataDir);
+        Queries = new UsageQueries(_databasePath, AppPaths.ColoursPath(DataDir));
+        Phones = PhoneQueries.Devices(_databasePath);
         if (Phone is { } shown) Phone = Phones.FirstOrDefault(p => p.Id == shown.Id);
         SetDeviceQueries();
 
-        var live = Path.GetDirectoryName(AppPaths.DatabasePath(DataDir))!;
+        var live = Path.GetDirectoryName(_databasePath)!;
         try
         {
-            Directory.CreateDirectory(live);
+            LiveFolder.Ensure(DataDir);
             _watcher = new FileSystemWatcher(live, "screen-time.db*") { EnableRaisingEvents = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName };
             // Not the -shm file: every reader of a WAL database writes it, this
             // process's own reload included, so each reload scheduled the

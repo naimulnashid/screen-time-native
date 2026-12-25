@@ -106,7 +106,7 @@ public static partial class Ingest
         if (DeviceSettings.Load(dataDir).Inbox is not { IsSet: true } inbox) return null;
         try
         {
-            using var db = UsageDb.Open(AppPaths.DatabasePath(dataDir), allowSystemDrive);
+            using var db = LiveFolder.Open(dataDir, allowSystemDrive);
             var r = Phones.Inbox.DrainAsync(db, inbox, AppPaths.BackupPath(dataDir)).GetAwaiter().GetResult();
             return r.Describe();
         }
@@ -127,7 +127,7 @@ public static partial class Ingest
     private static IngestResult RunLocked(IngestOptions o, string dataDir)
     {
         var clock = Stopwatch.StartNew();
-        using var db = UsageDb.Open(AppPaths.DatabasePath(dataDir), o.AllowSystemDrive);
+        using var db = LiveFolder.Open(dataDir, o.AllowSystemDrive);
 
         var files = Directory.Exists(o.SamplerDir)
             ? Directory.EnumerateFiles(o.SamplerDir).Where(f => DayFile().IsMatch(Path.GetFileName(f))).Order(StringComparer.Ordinal).ToList()

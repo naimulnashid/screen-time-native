@@ -31,6 +31,10 @@ public static class Placeholder
 
     private static List<HourPoint> Hourly() => Enumerable.Range(0, 24).Select(h => new HourPoint(h, (h % 7 + 1) * 10 * Minute)).ToList();
 
+    /// <param name="first">The device's first day, when known: it decides how many six-month blocks the full history has.</param>
+    public static List<(string Date, long Total)> Heat(string? first) =>
+        Heat(DateOnly.TryParseExact(first, "yyyy-MM-dd", out var d) ? Math.Max(1, DateOnly.FromDateTime(DateTime.Now).DayNumber - d.DayNumber + 1) : 100);
+
     public static List<(string Date, long Total)> Heat(int days = 100) =>
         Enumerable.Range(0, days).Select(i => (Day(i), (1 + i % 9) * Hour)).ToList();
 

@@ -37,6 +37,7 @@ public static class Program
                 "phones" => Phones(rest),
                 "inbox" => InboxCommand(rest),
                 "merge-phone" => MergePhone(rest),
+                "move-live" => MoveLive(rest),
                 "names" => Names(rest),
                 "demo-data" => DemoCommand.Run(rest),
                 "where" => Where(),
@@ -70,6 +71,8 @@ public static class Program
                 Copy the web dashboard's phone history once, with each phone's logos and brand colours.
             screentime phones [--days N]
                 Each phone's figures, for comparing with the web dashboard.
+            screentime move-live <folder> | --default
+                Keep the working database in another folder, such as one no sync client watches, or back in the data folder.
             screentime inbox --url <https://...> --key <inbox-key.pem> [--tokens <json>]
                 Point this PC at the phones' cloud inbox (tokens default to inbox-tokens.json beside the key).
             screentime inbox --create --url <https://...> --dir <folder>
@@ -188,7 +191,7 @@ public static class Program
     {
         var source = Arg(args, "db") ?? throw new ArgumentException("--db <web backup .db> is required");
         var dir = RequireDataDir();
-        using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.AllowSystemDrive || Flag(args, "allow-system-drive"));
+        using var db = LiveFolder.Open(dir, AppPaths.AllowSystemDrive || Flag(args, "allow-system-drive"));
         var sw = Stopwatch.StartNew();
         var r = WebImport.Run(db, source, AppPaths.SamplerDir);
         Console.WriteLine($"segments : {r.Rows} before the cutoff, {r.RowsNew} new here ({r.Rows - r.RowsNew} already present), {r.Clipped} clipped");
@@ -220,7 +223,7 @@ public static class Program
     {
         var source = Arg(args, "db") ?? throw new ArgumentException("--db <web backup .db> is required");
         var dir = RequireDataDir();
-        using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.AllowSystemDrive || Flag(args, "allow-system-drive"));
+        using var db = LiveFolder.Open(dir, AppPaths.AllowSystemDrive || Flag(args, "allow-system-drive"));
         var sw = Stopwatch.StartNew();
         var r = PhoneImport.Run(db, source);
         Console.WriteLine($"phones   : {r.Devices}, apps {r.Apps}, runs {r.Runs} new, prefs {r.Prefs} ({sw.ElapsedMilliseconds} ms)");
@@ -279,7 +282,7 @@ public static class Program
         if (Flag(args, "drain"))
         {
             if (settings.Inbox is not { IsSet: true } inbox) throw new InvalidOperationException("no inbox is set; run screentime inbox --url ... --key ... first");
-            using var db = UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.AllowSystemDrive);
+            using var db = LiveFolder.Open(dir, AppPaths.AllowSystemDrive);
             var r = Inbox.DrainAsync(db, inbox, AppPaths.BackupPath(dir), Console.WriteLine,
                 retryFailed: Flag(args, "retry-failed"), dryRun: Flag(args, "dry-run")).GetAwaiter().GetResult();
             Console.WriteLine($"landed {r.Landed}, failed {r.Failed}, {r.RowsWritten} segments written, backup {r.BackupStatus ?? "not needed"}");
@@ -338,7 +341,7 @@ public static class Program
     {
         var dir = RequireDataDir();
         var apply = Flag(args, "apply");
-        using var db = apply ? UsageDb.Open(AppPaths.DatabasePath(dir), AppPaths.AllowSystemDrive) : UsageDb.OpenRead(AppPaths.DatabasePath(dir));
+        using var db = apply ? LiveFolder.Open(dir, AppPaths.AllowSystemDrive) : UsageDb.OpenRead(AppPaths.DatabasePath(dir));
         if (Arg(args, "from") is not { } from || Arg(args, "into") is not { } into)
         {
             foreach (var p in PhoneMerge.Phones(db)) Console.WriteLine($"{p.Slug,-28} {p.Id}  {p.Label}  {p.FirstSeen[..10]} to {p.LastSeen[..10]}");
@@ -363,6 +366,21 @@ public static class Program
         PhoneMerge.Merge(db, plan);
         UsageDb.Checkpoint(db);
         Console.WriteLine($"merged. Before it: {safety}. Regular backup: {UsageDb.Backup(db, AppPaths.BackupPath(dir))}");
+        return 0;
+    }
+
+    private static int MoveLive(string[] args)
+    {
+        var dir = RequireDataDir();
+        if (args.Length == 0) return Usage();
+        // The sampler asks for the path at every save, so it may run on. An open
+        // window or tray would go on watching the old file. Names match in any
+        // case, so this command (screentime.exe) finds itself.
+        var others = Process.GetProcessesByName("ScreenTime").Count(p => p.Id != Environment.ProcessId);
+        if (!AppPaths.IsDemoRun && others > (SamplerStatus.Read(AppPaths.SamplerDir).Alive ? 1 : 0))
+            throw new InvalidOperationException("Screen Time is open. Exit it (tray icon included), then try again. The sampler can stay running.");
+        var (from, to) = LiveFolder.Move(dir, Flag(args, "default") ? null : args[0], AppPaths.AllowSystemDrive || Flag(args, "allow-system-drive"));
+        Console.WriteLine($"database : {to} (every row matches)\nold copy : {from}\nThe old copy is no longer used. Delete it once the next save has landed.");
         return 0;
     }
 

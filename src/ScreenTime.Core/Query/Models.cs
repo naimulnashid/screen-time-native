@@ -88,6 +88,9 @@ public sealed record PhoneDevice(string Id, string Slug, string Label, string Mo
     /// </summary>
     public bool ScreenEvents => Sdk == 0 || Sdk >= 28;
 
+    /// <summary>The first local day it has data for; null with none.</summary>
+    public string? FirstDay { get; init; }
+
     /// <summary>When its last upload landed; null when none has.</summary>
     public string? LastUploadUtc { get; init; }
 

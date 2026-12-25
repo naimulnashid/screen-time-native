@@ -236,11 +236,26 @@ holds everything that must survive a reset:
 
 | Path | What it is |
 |---|---|
-| `live\screen-time.db` | The working SQLite database. |
+| `live\screen-time.db` | The working SQLite database, unless `LiveDir` puts it elsewhere. |
 | `screen-time.db` | A consistent backup, rewritten at most hourly. **Restore from this one.** |
 | `logos\` | App logos, named after the app (`VS Code.svg`). A phone's are in `logos\<phone>\`, for example `logos\pixel-8\`. |
 | `colours.json` | Brand colours beyond the built-in ones, app name to hex. A phone's are `colours.<phone>.json`. |
-| `settings.json` | `DeviceLabel` (the name on the overview), set from **This PC…** in the settings menu; and `Inbox`, the phones' cloud inbox, set by **Add a phone…**. |
+| `settings.json` | `DeviceLabel` (the name on the overview), set from **This PC…** in the settings menu; `Inbox`, the phones' cloud inbox, set by **Add a phone…**; and `LiveDir`, set by `screentime move-live`. |
+
+**If a sync client watches the data folder**, keep the working database out of
+its sight. Nothing is gained by uploading it, and reading it mid-write can only
+do harm; the backup is what a sync client should have. Exit the app (the sampler
+can stay running), then from a clone:
+
+```powershell
+dotnet run --project src\ScreenTime.Cli -- move-live D:\ScreenTimeNative-live
+```
+
+It copies the database, checks that every row matches, then switches over and
+says where the old copy is. `move-live --default` moves it back.
+
+**A missing working database is restored from the backup**, never started
+empty, and a backup is never replaced by a much shorter history.
 
 **The local folder**, `%LOCALAPPDATA%\Screen Time Native`, holds what is cheap
 to lose:
@@ -323,7 +338,7 @@ The app always opens maximised.
 ```mermaid
 flowchart TD
   W["The foreground window and the lock state<br/>every 2 seconds"] --> S["Screen Time Native Sampler<br/>from sign-in, not elevated"]
-  S -->|every 15 min| DB[("live\screen-time.db<br/>on the data folder's drive")]
+  S -->|every 15 min| DB[("live\screen-time.db<br/>the working database")]
   DB --> B[("screen-time.db<br/>the backup")]
   DB --> A["The app: pages, charts, tray"]
   P["Screen Time Reporter<br/>on each phone, every 6 hours"] -->|sealed to this PC's key| I["Cloud inbox<br/>cannot read it"]

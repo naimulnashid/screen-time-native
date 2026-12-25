@@ -32,7 +32,7 @@ public sealed class ActivityPage(PageContext ctx, string? appKey = null) : IPage
 
     public void Placeholder()
     {
-        _days = Views.Placeholder.Heat();
+        _days = Views.Placeholder.Heat(ctx.State.Phone is { } phone ? phone.FirstDay : ctx.State.Sync?.FirstDate);
         _app = appKey is null ? null : "VS Code";
     }
 

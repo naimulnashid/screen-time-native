@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using ScreenTime.Core;
 using ScreenTime.Core.Collect;
+using ScreenTime.Core.Data;
 using ScreenTime.Core.Query;
 using ScreenTime.Core.Sample;
 using ScreenTime.Core.View;
@@ -212,11 +213,12 @@ public sealed class TrayProcess : IDisposable
         _watcher = null;
         _queries = null;
         if (dir is null) return;
-        _queries = new UsageQueries(AppPaths.DatabasePath(dir), AppPaths.ColoursPath(dir));
-        var live = Path.GetDirectoryName(AppPaths.DatabasePath(dir))!;
+        var database = AppPaths.DatabasePath(dir);
+        _queries = new UsageQueries(database, AppPaths.ColoursPath(dir));
+        var live = Path.GetDirectoryName(database)!;
         try
         {
-            Directory.CreateDirectory(live);
+            LiveFolder.Ensure(dir);
             _watcher = new FileSystemWatcher(live, "screen-time.db*") { EnableRaisingEvents = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName };
             // Not the -shm file: every reader of a WAL database writes it, this
             // process's own read included, so each read scheduled the next -

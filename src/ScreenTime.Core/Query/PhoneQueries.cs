@@ -98,14 +98,15 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
                 SELECT d.device_id, d.slug, d.label, d.model, d.brand, d.android_release, d.sdk_int, d.events_reach_utc, d.last_seen_utc,
                        (SELECT COALESCE(SUM(duration_ms), 0) FROM android_screen s WHERE s.device_id = d.device_id AND s.kind = 'screen_on'),
                        (SELECT COALESCE(SUM(duration_ms), 0) FROM android_segments g WHERE g.device_id = d.device_id),
-                       (SELECT MAX(finished_at) FROM android_sync_log l WHERE l.device_id = d.device_id AND l.status = 'success')
+                       (SELECT MAX(finished_at) FROM android_sync_log l WHERE l.device_id = d.device_id AND l.status = 'success'),
+                       (SELECT MIN(local_date) FROM android_segments g WHERE g.device_id = d.device_id)
                   FROM android_devices d
                 """, r =>
                 {
                     var sdk = r.GetInt32(6);
                     var screen = sdk == 0 || sdk >= ScreenEventsSdk;
                     return new PhoneDevice(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), sdk,
-                        S(r, 7), r.GetString(8), screen ? L(r, 9) : L(r, 10)) { LastUploadUtc = S(r, 11) };
+                        S(r, 7), r.GetString(8), screen ? L(r, 9) : L(r, 10)) { LastUploadUtc = S(r, 11), FirstDay = S(r, 12) };
                 })
                 .OrderByDescending(d => d.Ms).ThenBy(d => d.Label, StringComparer.OrdinalIgnoreCase).ToList();
         }
