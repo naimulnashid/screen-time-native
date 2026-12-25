@@ -1,20 +1,21 @@
 # Project site
 
-The one-page site for people who find the repository: the problem it solves,
-what it does, every chart the dashboard draws (live), how it works, how to
-install it, and a short FAQ. Built on the **Onyx** design system, on the same
-structure as the sibling Data Usage Tracker's site, from which it was ported
-on 2026-11-04.
+The one-page site for people who find the repository: the problem Screen Time solves,
+the tour film, what it does, the Android app, every chart the app draws (live),
+how it works, how to install it, and a short FAQ. Built on the **Onyx** design
+system. Until 2026-12-25 it was the site of the web dashboard this app replaced;
+its old address forwards here.
 
 | | |
 |---|---|
 | Built with | [Astro](https://astro.build) 7, static output; Geist from Fontsource, self-hosted |
 | Design | Onyx tokens in `src/styles/onyx.css`, copied unchanged from the Onyx repo: refresh it there, never edit it here |
-| Width, text and lines | Onyx's `--content-max` (1480px) and its `--fs-*` sizes, the smallest 13px; the headline and section headings are larger than any of them. A line straight on the page is `--page-line` in `global.css`, since Onyx's borders do not show on the light page |
-| Accent | **The dashboard's own: Focus Violet for the laptop, Android Green for a phone** (`src/lib/accent.ts` in the dashboard), not Onyx's. `data-device` on `<html>` or a section picks the family |
+| Width and text | Onyx's `--content-max` (1480px) and its `--fs-*` sizes, the smallest 13px; only the headline and section headings are larger |
+| Accent | The app's own: violet for the PC, green for a phone. `data-device` on `<html>` or a section picks the family |
 | Icons | Lucide shapes inlined in `src/components/Icon.astro`; no icon library ships |
-| Charts | `src/scripts/charts.js`: drawn from a fixed seed, ending on the visitor's today, and nobody's usage; they follow the dashboard's (`src/components/Charts.tsx`, `ActivityHeatmap.tsx`, `KindBar.tsx`). The demo apps' logos are in `public/logos/` (generic marks for the invented apps only, as the Data Usage site ships its own); an app without one shows its initial |
-| Screenshots | The phone app's three (copied from screen-time-native), imported from `docs/screenshots/` and resized by Astro; dark only, as the app is. **None of the dashboard:** that screenshot tour has been hidden since 2026-10-15, pending the owner's review, so the hero shows how much history each source keeps instead |
+| Film | `src/assets/tour/`: a 1080p copy, its captions and a poster. It loads only when played; `Tour.astro` lays the big play button over the poster |
+| Charts | `src/scripts/charts.js`: drawn from a fixed seed, nobody's usage. Their names, order and rules follow the app's (`src/ScreenTime.App/Views/`, `Charting/`), so a change there changes them here. The demo apps' logos are in `public/logos/` |
+| Screenshots | Imported from `docs/screenshots/`, the README's own, dark or light by theme; Astro resizes them |
 
 `?device=android` opens the chart gallery on the phone.
 
