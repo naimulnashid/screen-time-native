@@ -164,14 +164,15 @@ function ink(hex) {
 }
 const OTHER = '#4b4b55';
 
+// The app's own ramps: AppTheme.ScopeColors, from Onyx's accents.
 const HEAT = {
   dark: {
-    windows: ['#131519', '#241a5c', '#33228a', '#4c33bd', '#7c5cff', '#a795ff'],
-    android: ['#131519', '#0d3a24', '#125234', '#1a7b4c', '#3ddc84', '#8af0b8'],
+    windows: ['#131519', '#372a5b', '#4f3888', '#6d4abf', '#8b5cf6', '#b092f6'],
+    android: ['#131519', '#0d5435', '#0a7e48', '#05b25f', '#00e676', '#56eba3'],
   },
   light: {
-    windows: ['#e1e6ed', '#ddd5fd', '#bcaaf9', '#9479f1', '#6c4ce6', '#4a2bb8'],
-    android: ['#e1e6ed', '#c3ead3', '#8dd6ad', '#4dba80', '#1f9457', '#0d6b3c'],
+    windows: ['#e1e6ed', '#decefa', '#be9cf6', '#9d6bf2', '#7c3aed', '#5d30ae'],
+    android: ['#e1e6ed', '#bfdece', '#80bc9e', '#409b6e', '#007a3d', '#075c32'],
   },
 };
 
