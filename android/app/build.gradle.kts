@@ -26,8 +26,8 @@ android {
         // Lint's NewApi check (run by assembleRelease) guards the rest.
         minSdk = 27
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.6.1"
+        versionCode = 13
+        versionName = "1.6.2"
     }
 
     // BuildConfig is off by default from AGP 8; Uploader reports the app
@@ -76,9 +76,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 // screen-time-reporter-<version>.apk, not app-release.apk (Onyx rulebook:
@@ -89,6 +86,13 @@ androidComponents {
         variant.outputs.forEach { output ->
             (output as VariantOutputImpl).outputFileName.set(output.versionName.map { "screen-time-reporter-$it.apk" })
         }
+    }
+}
+
+// Kotlin 2.4 made the old `kotlinOptions.jvmTarget` string an error.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 

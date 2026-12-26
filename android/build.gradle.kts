@@ -4,5 +4,5 @@
 // on one machine sharing a cache is the cheapest way to keep both buildable.
 plugins {
     id("com.android.application") version "8.13.2" apply false
-    id("org.jetbrains.kotlin.android") version "2.2.10" apply false
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
 }
