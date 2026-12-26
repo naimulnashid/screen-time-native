@@ -142,15 +142,4 @@ public static class AppColors
         return y > 0.008856 ? 116 * Math.Cbrt(y) - 16 : 903.3 * y;
     }
 
-    /// <summary>
-    /// Heat map step 0-5 for a day against the period's peak, in EVEN steps.
-    /// A day of screen time cannot pass 24 hours, so there are no outlier days
-    /// an order of magnitude above the rest to make room for (the Data Usage
-    /// app skews its steps for exactly those).
-    /// </summary>
-    public static int HeatStep(long value, long max)
-    {
-        if (value <= 0 || max <= 0) return 0;
-        return Math.Clamp((int)Math.Ceiling((double)value / max * 5), 1, 5);
-    }
 }

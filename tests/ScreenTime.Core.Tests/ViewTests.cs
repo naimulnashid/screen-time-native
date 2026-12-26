@@ -156,16 +156,6 @@ public class ViewTests
     }
 
     [Fact]
-    public void HeatStepsAreEven()
-    {
-        Assert.Equal(0, AppColors.HeatStep(0, 100));
-        Assert.Equal(1, AppColors.HeatStep(1, 100));
-        Assert.Equal(1, AppColors.HeatStep(20, 100));
-        Assert.Equal(3, AppColors.HeatStep(55, 100));
-        Assert.Equal(5, AppColors.HeatStep(100, 100));
-    }
-
-    [Fact]
     public void ExpandedHeatmapStartsAtTheEarliestDay()
     {
         var today = new DateOnly(2026, 10, 1);
