@@ -67,6 +67,7 @@ public static class Parts
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, label);
         OnyxCursor.Hand(box);
+        Ui.Options(box);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top };
         row.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(box);
