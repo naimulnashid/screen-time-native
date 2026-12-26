@@ -58,16 +58,7 @@ public static class Parts
     /// </summary>
     public static StackPanel RangeBox(int days, Action<int> changed, string label)
     {
-        var box = new ComboBox { FontFamily = OnyxFonts.Sans, FontSize = OnyxText.Size(TextStyle.Small), MinWidth = 86, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var d in Core.Query.Scope.Ranges) box.Items.Add(new Core.Query.Scope(d).Label);
-        box.SelectedIndex = Math.Max(0, Array.IndexOf(Core.Query.Scope.Ranges, days));
-        box.SelectionChanged += (_, _) =>
-        {
-            if (box.SelectedIndex >= 0 && Core.Query.Scope.Ranges[box.SelectedIndex] != days) changed(Core.Query.Scope.Ranges[box.SelectedIndex]);
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, label);
-        OnyxCursor.Hand(box);
-        Ui.Options(box);
+        var box = new OnyxPicker(label, [.. Core.Query.Scope.Ranges.Select(d => new Core.Query.Scope(d).Label)], Array.IndexOf(Core.Query.Scope.Ranges, days), i => changed(Core.Query.Scope.Ranges[i]));
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top };
         row.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = OnyxTheme.TextDimBrush, VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(box);

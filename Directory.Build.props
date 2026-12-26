@@ -7,6 +7,6 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <Company>Screen Time Native</Company>
     <Product>Screen Time</Product>
-    <Version>0.11.4</Version>
+    <Version>0.11.5</Version>
   </PropertyGroup>
 </Project>
