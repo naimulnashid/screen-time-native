@@ -282,7 +282,9 @@ public sealed class AppsPage(PageContext ctx) : IPage
             _ => visible.OrderBy(a => a.Ms),
         };
         if (!_asc) ordered = ordered.Reverse();
-        var rows = ordered.ToList();
+        // Hidden apps after all the others whatever the sort (rulebook: ui,
+        // "Hide, do not delete"). OrderBy is stable: each group keeps the order.
+        var rows = ordered.OrderBy(a => a.Hidden).ToList();
         // What an app may be merged into: every other app, as shown.
         var candidates = data.Apps.Select(a => (a.Key, a.Name, a.BaseName)).ToList();
 
@@ -369,7 +371,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
     /// Each app a card: its logo large, then the figures. The whole card opens
     /// the detail page when the app has one; its own buttons are left alone.
     /// </summary>
-    private FitGrid Grid(List<AppRow> rows, IReadOnlyList<(string Key, string Name, string BaseName)> candidates, bool rise = true)
+    private StackPanel Grid(List<AppRow> rows, IReadOnlyList<(string Key, string Name, string BaseName)> candidates, bool rise = true)
     {
         var state = ctx.State;
         var cards = rows.Select((a, i) =>
@@ -450,6 +452,16 @@ public sealed class AppsPage(PageContext ctx) : IPage
             if (rise) Ui.Rise(card, Math.Min(i * 22, 360));
             return (UIElement)card;
         }).ToArray();
-        return Parts.Grid(205, cards);
+        // Hidden apps start on a row of their own, in columns as wide as the rest.
+        var groups = new StackPanel { Spacing = 18.4 };
+        var shown = rows.Count(a => !a.Hidden);
+        foreach (var part in new[] { cards[..shown], cards[shown..] })
+        {
+            if (part.Length == 0) continue;
+            var grid = Parts.Grid(205, part);
+            grid.MinTracks = cards.Length;
+            groups.Children.Add(grid);
+        }
+        return groups;
     }
 }
