@@ -255,5 +255,8 @@ td.total { font-weight: 600; }
 
 /* The app list: its folded tail, and the initial an app shows without a logo. */
 .fold { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; font-size: var(--fs-small); color: var(--text-dim); }
+.fold-row .fold { margin-top: 0; }
+tbody tr.fold-row:hover td { background: none; }
+.fold-rest { margin-top: 14px; }
 .initial { width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center; font: 600 var(--fs-caption) var(--font-sans); color: var(--text-dim); background: var(--bg-inset); border: 1px solid var(--border-strong); flex: none; }
 .app-card .initial { width: 44px; height: 44px; border-radius: 10px; font-size: var(--fs-h2); margin-bottom: 12px; }

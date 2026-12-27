@@ -80,7 +80,7 @@ public static class Stack
 }
 
 /// <summary>
-/// Which apps the By App table lists before "Show all" is pressed. An app is
+/// Which apps the By App table lists before "Show remaining apps" is pressed. An app is
 /// listed with at least 10 minutes in the range, OR 30+ opens spread over 5+
 /// days - time alone is enough, and the days floor keeps one afternoon of
 /// alt-tabbing through a dialog from counting as a habit. Thresholds are

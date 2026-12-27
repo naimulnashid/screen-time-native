@@ -168,7 +168,7 @@ public sealed class AppRow
     public double Share { get; set; }
     /// <summary>Has a detail page: a minute or more in the range.</summary>
     public bool Detailed { get; set; }
-    /// <summary>Shown before "Show all": see <see cref="AppList"/>.</summary>
+    /// <summary>Shown before "Show remaining apps": see <see cref="AppList"/>.</summary>
     public bool Listed { get; set; }
     /// <summary>Hidden from the By App page by the user; still counted everywhere.</summary>
     public bool Hidden { get; set; }

@@ -675,29 +675,37 @@ function drawTable(d) {
   const all = d.apps.filter((a) => a.total > 0);
   const main = all.filter(listed);
   const folded = all.filter((a) => !listed(a));
-  const rows = showAll ? all : main;
   const initial = (a, size = 20) => (a.logo ? logoImg(a.logo, size)
     : `<span class="initial" style="${a.color ? `color:${ink(a.color)}` : ''}">${esc(a.name[0])}</span>`);
   const badge = (a) => (a.kind ? ` <span class="badge">${a.kind}</span>` : '');
   const toggle = `<div class="view-toggle" role="group" aria-label="View">
     <button type="button" data-view="table" aria-pressed="${tableView === 'table'}">Table</button>
     <button type="button" data-view="grid" aria-pressed="${tableView === 'grid'}">Grid</button></div>`;
-  const body = tableView === 'table'
-    ? `<div class="table-wrap"><table><thead><tr><th>App</th><th class="num">Time</th><th class="num">Opens</th><th class="num">Days</th></tr></thead><tbody>${
-      rows.map((a) => `<tr><td><span class="app-cell">${initial(a)}${esc(a.name)}${badge(a)}</span></td>
-        <td class="num total">${dur(a.total)}</td><td class="num">${count(a.opensTotal)}</td><td class="num">${a.days}</td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="app-grid">${rows.map((a) => `<div class="app-card">${initial(a, 44)}
+  const foldTime = folded.reduce((s, a) => s + a.total, 0);
+  // The remaining apps open below the button, as in the app (AppsPage.List).
+  const fold = folded.length ? `<div class="fold"><button type="button" class="mini-btn" id="fold-btn" aria-expanded="${showAll}">${
+    showAll ? 'Show fewer apps' : `Show ${folded.length} remaining ${folded.length === 1 ? 'app' : 'apps'}`}</button>
+       <span>${dur(foldTime)} between them</span></div>` : '';
+  const tableRows = (apps) => apps.map((a) => `<tr><td><span class="app-cell">${initial(a)}${esc(a.name)}${badge(a)}</span></td>
+        <td class="num total">${dur(a.total)}</td><td class="num">${count(a.opensTotal)}</td><td class="num">${a.days}</td></tr>`).join('');
+  const cards = (apps) => `<div class="app-grid">${apps.map((a) => `<div class="app-card">${initial(a, 44)}
         <div class="app-card-name">${esc(a.name)}${badge(a)}</div>
         <div class="app-card-total">${dur(a.total)}</div>
         <div class="app-card-io"><span>${count(a.opensTotal)} opens</span></div>
         <div class="app-card-days">${a.days} active days</div></div>`).join('')}</div>`;
-  const foldTime = folded.reduce((s, a) => s + a.total, 0);
+  const rest = showAll ? folded : [];
+  const body = tableView === 'table'
+    ? `<div class="table-wrap"><table><thead><tr><th>App</th><th class="num">Time</th><th class="num">Opens</th><th class="num">Days</th></tr></thead><tbody>${
+      tableRows(main)}${fold && `<tr class="fold-row"><td colspan="4">${fold}</td></tr>`}${tableRows(rest)}</tbody></table></div>`
+    : `${cards(main)}${fold}${rest.length ? `<div class="fold-rest">${cards(rest)}</div>` : ''}`;
   const el = document.getElementById('v-table');
-  el.innerHTML = `<div class="table-bar">${toggle}</div>${body}`
-    + (folded.length ? `<div class="fold"><button type="button" class="mini-btn" id="fold-btn">${showAll ? 'Show fewer apps' : `Show all ${all.length} apps`}</button>
-       <span>${showAll ? '' : `${folded.length} more, ${dur(foldTime)} between them, below the bar for a row of their own.`}</span></div>` : '');
+  el.innerHTML = `<div class="table-bar">${toggle}</div>${body}`;
   const btn = el.querySelector('#fold-btn');
-  if (btn) btn.onclick = () => { showAll = !showAll; drawTable(d); };
+  if (btn) btn.onclick = () => {
+    showAll = !showAll;
+    drawTable(d);
+    el.querySelector('#fold-btn').focus({ preventScroll: true });
+  };
   el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
     tableView = b.dataset.view;
     drawTable(d);

@@ -12,7 +12,7 @@ namespace ScreenTime.App.Views;
 /// <summary>
 /// By App, over all history: Top apps and Most opened, then every app as a
 /// table or a grid of cards. The list opens on the apps that clear
-/// <see cref="AppList"/> and folds the tail behind "Show all", saying how many
+/// <see cref="AppList"/> and folds the tail behind "Show remaining apps", saying how many
 /// it folded and how much time they hold - so the list still visibly sums to
 /// the Overview's total.
 /// </summary>
@@ -264,9 +264,9 @@ public sealed class AppsPage(PageContext ctx) : IPage
         });
 
     /// <summary>
-    /// The list, then the buttons that open more of it. A button changes only
-    /// what it opens or closes: the rows already there stay as they are, and
-    /// the hidden apps open below the buttons.
+    /// The list, then the buttons that open more of it, each below itself. A
+    /// button changes only what it opens or closes: the rows already there
+    /// stay as they are.
     /// </summary>
     private StackPanel List(ByAppData data, bool rise)
     {
@@ -286,42 +286,46 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 body.Children.Add(Parts.Note($"No app matches “{_query.Trim()}”"));
                 return body;
             }
-            var (results, fill) = Rows(null, found.Count, candidates);
-            fill(found.Where(a => !a.Hidden).ToList(), found.Where(a => a.Hidden).ToList(), Entry.None);
+            var (results, fill) = Rows([null], found.Count, candidates);
+            fill([found.Where(a => !a.Hidden).ToList(), found.Where(a => a.Hidden).ToList()], Entry.None);
             body.Children.Add(results);
             return body;
         }
 
-        // Hidden apps after all the others whatever the sort (rulebook: ui,
-        // "Hide, do not delete").
-        var shown = Ordered(data.Apps.Where(a => !a.Hidden));
+        // The list, then two parts that open below a button of their own: the
+        // apps too small for it, and the hidden ones, last whatever the sort
+        // (rulebook: ui, "Hide, do not delete").
+        var listed = Ordered(data.Apps.Where(a => !a.Hidden && a.Listed));
+        var small = Ordered(data.Apps.Where(a => !a.Hidden && !a.Listed));
         var hidden = Ordered(data.Apps.Where(a => a.Hidden));
-        var small = shown.Where(a => !a.Listed).ToList();
-        var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-        var all = small.Count > 0 ? new Disclosure(Ui.Chip("", false)) : null;
-        var tuck = hidden.Count > 0 ? new Disclosure(Ui.Chip("", false)) : null;
-        var note = Ui.Text("", TextStyle.Small, 400, OnyxTheme.TextDimBrush);
+        var rest = new Disclosure(Ui.Chip("", false));
+        var tuck = new Disclosure(Ui.Chip("", false));
+        var restRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+        restRow.Children.Add(rest.Button);
+        var note = Ui.Text($"{Format.Duration(small.Sum(a => a.Ms))} between them", TextStyle.Small, 400, OnyxTheme.TextDimBrush);
         note.VerticalAlignment = VerticalAlignment.Center;
-        if (all is not null) more.Children.Add(all.Button);
-        if (tuck is not null) more.Children.Add(tuck.Button);
-        if (all is not null) more.Children.Add(note);
+        restRow.Children.Add(note);
+        var tuckRow = new StackPanel { Orientation = Orientation.Horizontal };
+        tuckRow.Children.Add(tuck.Button);
 
-        var (list, place) = Rows(all is null && tuck is null ? null : more, data.Apps.Count, candidates);
+        var (list, place) = Rows([small.Count > 0 ? restRow : null, hidden.Count > 0 ? tuckRow : null], data.Apps.Count, candidates);
         void Draw(Entry entry)
         {
-            all?.Set(_expanded ? "Show fewer apps" : $"Show all {shown.Count} apps", _expanded);
-            note.Text = $"{small.Count} more, {Format.Duration(small.Sum(a => a.Ms))} between them";
-            note.Visibility = _expanded ? Visibility.Collapsed : Visibility.Visible;
-            tuck?.Set(_showHidden ? $"Leave out the {hidden.Count} hidden" : $"Show {hidden.Count} hidden", _showHidden);
-            more.Margin = new Thickness(0, 18, 0, _showHidden && hidden.Count > 0 ? 18 : 0);
-            place(_expanded ? shown : shown.Where(a => a.Listed).ToList(), _showHidden ? hidden : [], entry);
+            var restOpen = _expanded && small.Count > 0;
+            var tuckOpen = _showHidden && hidden.Count > 0;
+            rest.Set(_expanded ? "Show fewer apps" : $"Show {small.Count} remaining {(small.Count == 1 ? "app" : "apps")}", _expanded);
+            tuck.Set(_showHidden ? $"Leave out the {hidden.Count} hidden" : $"Show {hidden.Count} hidden", _showHidden);
+            // Two closed buttons sit close together, as one group.
+            restRow.Margin = new Thickness(0, 18, 0, restOpen ? 18 : 0);
+            tuckRow.Margin = new Thickness(0, small.Count > 0 && !restOpen ? 10 : 18, 0, tuckOpen ? 18 : 0);
+            place([listed, restOpen ? small : [], tuckOpen ? hidden : []], entry);
         }
-        if (all is not null) all.Button.Click += (_, _) =>
+        rest.Button.Click += (_, _) =>
         {
             _expanded = !_expanded;
             Draw(Entry.Reveal);
         };
-        if (tuck is not null) tuck.Button.Click += (_, _) =>
+        tuck.Button.Click += (_, _) =>
         {
             _showHidden = !_showHidden;
             Draw(Entry.Reveal);
@@ -334,8 +338,8 @@ public sealed class AppsPage(PageContext ctx) : IPage
     /// <summary>How rows new to the list come in: at once, with the page, or opened by a click.</summary>
     private enum Entry { None, Rise, Reveal }
 
-    /// <summary>Draws the apps above the buttons and those below them, keeping every row that was already there.</summary>
-    private delegate void Place(List<AppRow> apps, List<AppRow> hidden, Entry entry);
+    /// <summary>Draws the list's parts in order, each after the first below its own button, keeping every row that was already there.</summary>
+    private delegate void Place(IReadOnlyList<List<AppRow>> parts, Entry entry);
 
     private List<AppRow> Ordered(IEnumerable<AppRow> apps)
     {
@@ -349,10 +353,11 @@ public sealed class AppsPage(PageContext ctx) : IPage
         return (_asc ? ordered : ordered.Reverse()).ToList();
     }
 
-    private (UIElement View, Place Place) Rows(FrameworkElement? buttons, int count, IReadOnlyList<(string Key, string Name, string BaseName)> candidates) =>
+    /// <param name="buttons">What stands above each part after the first; null for a part with no button.</param>
+    private (UIElement View, Place Place) Rows(IReadOnlyList<FrameworkElement?> buttons, int count, IReadOnlyList<(string Key, string Name, string BaseName)> candidates) =>
         ctx.State.AppsView == "grid" ? Grid(buttons, count, candidates) : Table(buttons, candidates);
 
-    private (UIElement View, Place Place) Table(FrameworkElement? buttons, IReadOnlyList<(string Key, string Name, string BaseName)> candidates)
+    private (UIElement View, Place Place) Table(IReadOnlyList<FrameworkElement?> buttons, IReadOnlyList<(string Key, string Name, string BaseName)> candidates)
     {
         Controls.Column Sortable(string header, string key, bool left = false, double? width = null) =>
             new(header, Width: width, Left: left, OnSort: () =>
@@ -375,18 +380,22 @@ public sealed class AppsPage(PageContext ctx) : IPage
 
         var made = new Dictionary<string, DataTable.Row>();
         var present = new HashSet<string>();
-        var band = buttons is null ? null : table.AddBand(buttons);
-        return (table.Build(), (apps, hidden, entry) =>
+        var bands = buttons.Select(b => b is null ? null : table.AddBand(b)).ToList();
+        return (table.Build(), (parts, entry) =>
         {
             DataTable.Row Of(AppRow a) => made.TryGetValue(a.Key, out var row) ? row : made[a.Key] = TableRow(table, a, candidates);
-            List<DataTable.Row> rows = [.. apps.Select(Of)];
-            if (band is not null) rows.Add(band);
-            rows.AddRange(hidden.Select(Of));
+            var rows = new List<DataTable.Row>();
+            for (var i = 0; i < parts.Count; i++)
+            {
+                if (i > 0 && bands[i - 1] is { } band) rows.Add(band);
+                rows.AddRange(parts[i].Select(Of));
+            }
             table.Place(rows);
+            var keys = parts.SelectMany(p => p).Select(a => a.Key).ToHashSet();
             if (entry == Entry.Reveal)
-                foreach (var a in apps.Concat(hidden).Where(a => !present.Contains(a.Key)))
-                    foreach (var part in made[a.Key].Parts) Ui.Reveal(part);
-            present = [.. apps.Concat(hidden).Select(a => a.Key)];
+                foreach (var key in keys.Except(present))
+                    foreach (var cell in made[key].Parts) Ui.Reveal(cell);
+            present = keys;
         });
     }
 
@@ -402,17 +411,20 @@ public sealed class AppsPage(PageContext ctx) : IPage
         ], onOpen: a.Detailed ? () => ctx.Navigate(new Route(PageKind.App, a.Key)) : null, onHover: hover);
     }
 
-    /// <param name="count">Every app the list can show. Both parts take their column count from it, so opening the hidden ones resizes nothing.</param>
-    private (UIElement View, Place Place) Grid(FrameworkElement? buttons, int count, IReadOnlyList<(string Key, string Name, string BaseName)> candidates)
+    /// <param name="count">Every app the list can show. Every part takes its column count from it, so opening one resizes nothing.</param>
+    private (UIElement View, Place Place) Grid(IReadOnlyList<FrameworkElement?> buttons, int count, IReadOnlyList<(string Key, string Name, string BaseName)> candidates)
     {
         var made = new Dictionary<string, Border>();
-        var main = Parts.Grid(205);
-        var below = Parts.Grid(205);
-        main.MinTracks = below.MinTracks = count;
         var view = new StackPanel();
-        view.Children.Add(main);
-        if (buttons is not null) view.Children.Add(buttons);
-        view.Children.Add(below);
+        var grids = new List<FitGrid>();
+        for (var i = 0; i <= buttons.Count; i++)
+        {
+            if (i > 0 && buttons[i - 1] is { } button) view.Children.Add(button);
+            var grid = Parts.Grid(205);
+            grid.MinTracks = count;
+            grids.Add(grid);
+            view.Children.Add(grid);
+        }
 
         void Sync(FitGrid grid, List<AppRow> apps, Entry entry)
         {
@@ -420,7 +432,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
             foreach (var gone in grid.Children.Except(cards).ToList()) grid.Children.Remove(gone);
             for (var i = 0; i < cards.Count; i++)
             {
-                // Both are in the one order, so a card not yet here belongs at this place.
+                // The order is fixed while the list stands, so a card not yet here belongs at this place.
                 if (i < grid.Children.Count && ReferenceEquals(grid.Children[i], cards[i])) continue;
                 grid.Children.Insert(i, cards[i]);
                 if (entry == Entry.Reveal) Ui.Reveal(cards[i]);
@@ -429,12 +441,14 @@ public sealed class AppsPage(PageContext ctx) : IPage
             }
             grid.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
-        return (view, (apps, hidden, entry) =>
+        return (view, (parts, entry) =>
         {
-            Sync(main, apps, entry);
-            Sync(below, hidden, entry);
-            // The buttons keep their own distance; without them the parts keep the grid's.
-            below.Margin = new Thickness(0, buttons is null && apps.Count > 0 ? 18.4 : 0, 0, 0);
+            for (var i = 0; i < parts.Count; i++)
+            {
+                Sync(grids[i], parts[i], entry);
+                // A button keeps its own distance; a part without one keeps the grid's.
+                if (i > 0 && buttons[i - 1] is null) grids[i].Margin = new Thickness(0, parts[i - 1].Count > 0 ? 18.4 : 0, 0, 0);
+            }
         });
     }
 

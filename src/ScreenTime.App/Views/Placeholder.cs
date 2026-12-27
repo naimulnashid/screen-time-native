@@ -87,7 +87,7 @@ public static class Placeholder
                 Share = 100.0 / (i + 2),
                 Detailed = true,
                 // The last is too small to list, as one usually is: that is
-                // what puts the table's "Show all" footer under it.
+                // what puts the table's "Show remaining apps" button under it.
                 Listed = i < 14,
             }).ToList();
         return new ByAppData(rows, 100);
