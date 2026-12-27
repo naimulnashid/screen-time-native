@@ -10,6 +10,8 @@
      the way out - and a running app is closed, both by the path they run
      from, never by name. From a release zip, which carries that build in
      app\ beside this script, nothing is built: the build is copied as it is.
+     If the update fails, the version installed before stays, and the sampler
+     and the app are started again if they were running.
   2. Adds "Screen Time" to the Start menu.
   3. Registers it under Settings -> Apps -> Installed apps (and Control
      Panel's Programs and Features), per user, with Uninstall.ps1 copied into
@@ -40,6 +42,7 @@ param(
   [switch]$SkipTasks
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'InstallSwap.ps1')
 
 $root = Split-Path $PSScriptRoot -Parent
 $target = Join-Path $env:LOCALAPPDATA 'Programs\Screen Time'
@@ -54,6 +57,7 @@ if ($Uninstall) {
   return
 }
 
+# Says what it closed: 'sampler', 'app'.
 function Stop-Installed {
   # The sampler first, politely: a stop file makes it leave its loop and write
   # the span in flight. Killing it would lose that span until the next start
@@ -61,23 +65,26 @@ function Stop-Installed {
   $running = @(Get-CimInstance Win32_Process -Filter "Name='ScreenTime.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.ExecutablePath -ieq $exe -and $_.CommandLine -like '*--sample*' })
   if ($running.Count -gt 0) {
+    'sampler'
     New-Item -ItemType Directory -Force $samplerDir | Out-Null
     [IO.File]::WriteAllText((Join-Path $samplerDir 'sampler.stop'), '')
     Write-Host 'Asking the sampler to stop (it saves what it is recording first)...'
     foreach ($p in $running) { Wait-Process -Id $p.ProcessId -Timeout 20 -ErrorAction SilentlyContinue }
   }
+  $sampling = @($running | ForEach-Object { $_.ProcessId })
   Get-Process ScreenTime -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and ($_.Path -ieq $exe) } |
     ForEach-Object {
       Write-Host "Closing the running copy (PID $($_.Id))"
       Stop-Process -Id $_.Id -Force
       $_.WaitForExit(5000) | Out-Null
+      if ($sampling -notcontains $_.Id) { 'app' }
     }
 }
 
 # ---- 1. Publish and copy ------------------------------------------------------
-# A release zip is this script, Uninstall.ps1 and Register-Tasks.ps1 beside
-# app\, the published build. Anywhere else this is a clone, and it builds.
+# A release zip is this script, InstallSwap.ps1, Uninstall.ps1 and
+# Register-Tasks.ps1 beside app\, the published build. Anywhere else this is a clone, and it builds.
 $packaged = Test-Path (Join-Path $PSScriptRoot 'app\ScreenTime.exe')
 if ($packaged) {
   $staging = Join-Path $PSScriptRoot 'app'
@@ -95,17 +102,24 @@ if (-not (Test-Path (Join-Path $staging 'ScreenTime.pri'))) {
   throw 'The published build has no ScreenTime.pri, so it would crash at startup. Check EnableMsixTooling in ScreenTime.App.csproj.'
 }
 
-Stop-Installed
-if (Test-Path $target) { Remove-Item $target -Recurse -Force }
-New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item (Join-Path $staging '*') $target -Recurse -Force
-Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') (Join-Path $target 'Uninstall.ps1') -Force
-Copy-Item (Join-Path $PSScriptRoot 'Register-Tasks.ps1') (Join-Path $target 'Register-Tasks.ps1') -Force
-# Explorer marks every file it extracts from a downloaded zip as downloaded,
-# and SmartScreen then stops the app at each launch. Running this script is
-# the decision to install it, as it is for any installer: clear the mark on
-# the installed copy only.
-if ($packaged) { Get-ChildItem $target -Recurse -File | Unblock-File }
+Install-Folder -Folder $target -Fill {
+  param($into)
+  Copy-Item (Join-Path $staging '*') $into -Recurse -Force
+  foreach ($script in 'Uninstall.ps1', 'Register-Tasks.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $into $script) -Force }
+  # Explorer marks every file it extracts from a downloaded zip as downloaded,
+  # and SmartScreen then stops the app at each launch. Running this script is
+  # the decision to install it, as it is for any installer: clear the mark on
+  # the installed copy only.
+  if ($packaged) { Get-ChildItem $into -Recurse -File | Unblock-File }
+} -Stop { Stop-Installed } -Restart {
+  param([string[]]$names)
+  # Recording first. Through its task, which brings it back if it crashes.
+  if ($names -contains 'sampler') {
+    try { Start-ScheduledTask -TaskName 'Screen Time Native Sampler' }
+    catch { Start-Process -FilePath $exe -ArgumentList '--sample' -WorkingDirectory $target }
+  }
+  if ($names -contains 'app') { Start-Process -FilePath $exe -ArgumentList '--tray' -WorkingDirectory $target }
+}
 
 # ---- 2. Start menu -------------------------------------------------------------
 $shell = New-Object -ComObject WScript.Shell

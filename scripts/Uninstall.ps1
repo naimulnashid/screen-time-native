@@ -77,7 +77,8 @@ try {
   $run = Get-ItemProperty -Path $runKey -Name 'Screen Time' -ErrorAction SilentlyContinue
   if ($run -and $run.'Screen Time' -like "*$exe*") { Remove-ItemProperty -Path $runKey -Name 'Screen Time' }
   if (Test-Path $uninstallKey) { Remove-Item $uninstallKey -Recurse -Force }
-  if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+  # .new and .old are what an update that was cut off leaves beside it.
+  foreach ($folder in $target, "$target.new", "$target.old") { if (Test-Path $folder) { Remove-Item $folder -Recurse -Force } }
 
   $dataDir = $null
   $location = Join-Path $localDir 'location.json'
