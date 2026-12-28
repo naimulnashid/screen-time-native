@@ -23,7 +23,7 @@ public static class AppIcons
         ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ico",
     };
 
-    public static readonly HashSet<string> PlateStems = new(StringComparer.OrdinalIgnoreCase) { "x", "github", "cursor", "opencode" };
+    public static readonly HashSet<string> PlateStems = new(StringComparer.OrdinalIgnoreCase) { "x", "github", "asus", "ansys" };
 
     /// <summary>Display name to file stem.</summary>
     public static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
@@ -32,6 +32,53 @@ public static class AppIcons
         ["NVIDIA Control Panel"] = "nvidiacontrolpanel",
         ["Command Prompt"] = "Windows Terminal",
         ["Console Host"] = "Windows Terminal",
+        ["MyASUS"] = "ASUS",
+        ["ASUS Driver Check"] = "ASUS",
+        ["ASUS Updater"] = "ASUS",
+        ["Ansys Licensing Settings"] = "Ansys",
+        ["DaVinci Resolve Welcome"] = "DaVinci Resolve",
+        ["Gemini App Launcher"] = "Gemini",
+        ["NVIDIA Overlay"] = "Nvidia App",
+        ["PowerToys Image Resizer"] = "PowerToys",
+        ["PowerToys Quick Access"] = "PowerToys",
+        ["ParaView Python"] = "ParaView",
+        ["Android Emulator Launcher"] = "Android Emulator",
+        [".NET Desktop Runtime Setup"] = "dotnet",
+        [".NET Hosting Bundle"] = "dotnet",
+        ["Excel"] = "Office",
+        ["Outlook (classic)"] = "Office",
+        ["Microsoft Teams"] = "Teams",
+        ["GitHub Copilot"] = "GitHub",
+        ["GitHub Copilot Setup"] = "GitHub",
+        ["WSL Settings"] = "WSL",
+        ["Onyx Demo"] = "Onyx",
+        ["Quick Look"] = "Insta360 Studio",
+        ["App Installer"] = "Microsoft Store",
+        ["Windows Security"] = "Windows Defender",
+        ["Print Queue"] = "Print Spooler",
+        // Windows components share its mark, as in Data Usage Native.
+        ["COM Surrogate"] = "Windows",
+        ["Credential Manager"] = "Windows",
+        ["Desktop Window Manager"] = "Windows",
+        ["Disk Cleanup"] = "Windows",
+        ["Drive Optimizer"] = "Windows",
+        ["Ease of Access"] = "Windows",
+        ["File Picker"] = "Windows",
+        ["Game Input Service"] = "Windows",
+        ["Lock Screen"] = "Windows",
+        ["Open With"] = "Windows",
+        ["Performance Monitor"] = "Windows",
+        ["Service Host"] = "Windows",
+        ["Sign-in Screen"] = "Windows",
+        ["System Properties"] = "Windows",
+        ["Text Input"] = "Windows",
+        ["Voice Access"] = "Windows",
+        ["Web App Host"] = "Windows",
+        ["Windows Error Reporting"] = "Windows",
+        ["Windows Features"] = "Windows",
+        ["Windows Host Process"] = "Windows",
+        ["Windows Installer"] = "Windows",
+        ["Work or School Account"] = "Windows",
     };
 
     /// <summary>
@@ -43,6 +90,7 @@ public static class AppIcons
     {
         ["Calculator"] = "Windows Calculator",
         ["Media Player"] = "Zune Music",
+        ["Microsoft Photos"] = "Windows Photos",
         ["Microsoft Teams"] = "MSTeams",
         ["PowerToys Color Picker"] = "PowerToys.ColorPickerUI",
         ["System Information"] = "msinfo32",
@@ -58,8 +106,8 @@ public static class AppIcons
 
     /// <summary>
     /// Every name that resolves to a logo, keyed by <see cref="Key"/>. File
-    /// stems first, then aliases (a curated pointer overrides a coincidental
-    /// stem), then renames: a renamed app with no file of its own keeps its
+    /// stems first, then aliases (an app's own file wins over a shared mark,
+    /// or setting a logo would change nothing), then renames: a renamed app with no file of its own keeps its
     /// original's logo, and a file named for the new name still wins.
     /// </summary>
     public static Dictionary<string, AppIcon> Map(string? folder, IEnumerable<(string Name, string Base)>? renamed = null)
@@ -78,13 +126,27 @@ public static class AppIcons
 
         foreach (var (stem, icon) in byStem) map[stem] = icon;
         foreach (var (name, stem) in Aliases)
-            if (byStem.TryGetValue(Key(stem), out var icon)) map[Key(name)] = icon;
+            if (byStem.TryGetValue(Key(stem), out var icon)) map.TryAdd(Key(name), icon);
         foreach (var (name, former) in Former)
             if (byStem.TryGetValue(Key(former), out var icon)) map.TryAdd(Key(name), icon);
         foreach (var (name, @base) in renamed ?? [])
+        {
+            if (OwnerOf(@base) is { } owner && map.TryGetValue(Key(owner), out var icon)) map.TryAdd(Key(@base), icon);
             if (Key(name) != Key(@base) && !map.ContainsKey(Key(name)) && map.TryGetValue(Key(@base), out var from))
                 map[Key(name)] = from;
+        }
         return map;
+    }
+
+    /// <summary>
+    /// The app a helper belongs to, by name: "qBittorrent Setup" and "GlideX
+    /// Service" wear their app's logo when they have none of their own.
+    /// </summary>
+    internal static string? OwnerOf(string name)
+    {
+        foreach (var part in new[] { " Setup", " Updater", " Uninstaller", " Service", " Host", " Tests" })
+            if (name.Length > part.Length && name.EndsWith(part, StringComparison.Ordinal)) return name[..^part.Length];
+        return null;
     }
 
     /// <summary>Whether a logo file is this app's own, under its name now or a <see cref="Former"/> one.</summary>

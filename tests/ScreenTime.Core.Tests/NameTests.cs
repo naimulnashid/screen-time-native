@@ -89,6 +89,27 @@ public class NameTests
     public void AnInstallerIsNamedForItsProduct(string file, string name) => Assert.Equal(name, AppNames.Resolve(file).Name);
 
     [Fact]
+    public void AHelperWearsItsAppsLogoUnlessItHasItsOwn()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "ScreenTimeNative-owner-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            foreach (var f in new[] { "VLC.svg", "Zen.svg", "Zen Setup.svg", "Windows.svg" }) File.WriteAllText(Path.Combine(dir, f), "");
+            var m = AppIcons.Map(dir, [("VLC Setup", "VLC Setup"), ("Zen Setup", "Zen Setup"), ("Mine", "VLC Updater"), ("Nothing Setup", "Nothing Setup")]);
+            Assert.EndsWith("VLC.svg", AppIcons.Find(m, "VLC Setup")!.Path);
+            Assert.EndsWith("Zen Setup.svg", AppIcons.Find(m, "Zen Setup")!.Path);
+            Assert.EndsWith("VLC.svg", AppIcons.Find(m, "Mine")!.Path);
+            Assert.EndsWith("Windows.svg", AppIcons.Find(m, "COM Surrogate")!.Path);
+            Assert.False(m.ContainsKey("nothingsetup"));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void AnInstallerIsOneAppAcrossVersionsAndNeverTheProgram()
     {
         var a = AppNames.Resolve(@"C:\Users\x\Downloads\qbittorrent_5.3.0_x64_setup.exe");

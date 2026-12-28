@@ -62,7 +62,7 @@ public static partial class AppNames
         ["dfrgui"] = new("Drive Optimizer", true),
         ["dllhost"] = new("COM Surrogate", true),
         ["easeofaccessdialog"] = new("Ease of Access", true),
-        ["microsoft.aad.brokerplugin"] = new("Microsoft Entra Sign-in", true),
+        ["microsoft.aad.brokerplugin"] = new("Work or School Account", true),
         ["msiexec"] = new("Windows Installer", true),
         ["msinfo32"] = new("System Information", true),
         ["msrdc"] = new("Remote Desktop"),
@@ -71,7 +71,7 @@ public static partial class AppNames
         ["printqueueactioncenter"] = new("Print Queue", true),
         ["svchost"] = new("Service Host", true),
         ["systempropertiesadvanced"] = new("System Properties", true),
-        ["werfault"] = new("Problem Reporting", true),
+        ["werfault"] = new("Windows Error Reporting", true),
         ["wslsettings"] = new("WSL Settings"),
         ["wwahost"] = new("Web App Host", true),
         ["mmc"] = new("Microsoft Management Console", true),
@@ -114,7 +114,7 @@ public static partial class AppNames
         ["winword"] = new("Word"),
         ["excel"] = new("Excel"),
         ["powerpnt"] = new("PowerPoint"),
-        ["outlook"] = new("Outlook"),
+        ["outlook"] = new("Outlook (classic)"),
 
         // Store apps, keyed by the exe inside the package.
         ["chatgpt"] = new("ChatGPT"),
@@ -122,7 +122,7 @@ public static partial class AppNames
         ["winstore.app"] = new("Microsoft Store"),
         ["snippingtool"] = new("Snipping Tool"),
         ["windowscamera"] = new("Windows Camera"),
-        ["photos"] = new("Windows Photos"),
+        ["photos"] = new("Microsoft Photos"),
 
         // Desktop apps whose exe name is not their name (their FileDescription).
         ["googledrivefs"] = new("Google Drive"),
@@ -139,6 +139,7 @@ public static partial class AppNames
         ["licensingsettingsutilitywindows"] = new("Ansys Licensing Settings"),
         ["lightcraft"] = new("LightCraft"),
         ["localsend_app"] = new("LocalSend"),
+        ["nandwatch"] = new("NAND Watch"),
         ["obs64"] = new("OBS Studio"),
         ["ollama app"] = new("Ollama"),
         ["paraview"] = new("ParaView"),
@@ -167,7 +168,7 @@ public static partial class AppNames
         ["desktopappinstaller"] = "App Installer",
         ["glidex"] = "GlideX",
         ["msteams"] = "Microsoft Teams",
-        ["outlookforwindows"] = "Outlook (new)",
+        ["outlookforwindows"] = "Outlook",
         ["sechealthui"] = "Windows Security",
         ["webexperience"] = "Windows Widgets",
         ["windowscalculator"] = "Calculator",
