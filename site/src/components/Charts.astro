@@ -37,13 +37,13 @@ const ranges = [
 
       <article class="viz">
         <header><h3>Daily trend</h3><span class="where">Overview</span></header>
-        <p>One unbroken line: a day nothing was recorded dips to zero, and its tooltip says "Not recorded". A point marks each day more than 1.5 times the average.</p>
+        <p>A point marks each day more than 1.5 times the average. A day never recorded dips to zero, and its tooltip says so.</p>
         <div class="chart" id="v-trend"></div>
       </article>
 
       <article class="viz">
         <header><h3>Activity</h3><span class="where">Overview · Activity page</span></header>
-        <p>Outlined cells were never recorded. <b>Expand</b> opens every day from the first one recorded, six months to a row.</p>
+        <p>Outlined cells were never recorded. "Expand" opens every day on record, six months to a row.</p>
         <div class="chart" id="v-heat"></div>
       </article>
 
@@ -97,14 +97,14 @@ const ranges = [
 
       <article class="viz">
         <header><h3 id="v-top-title">Top apps</h3><span class="where">By App</span></header>
-        <p>Grouped by resolved app, not by executable path, in each app's brand colour, held inside a lightness band so pale brands stay visible in both themes.</p>
+        <p>Grouped by app, not by file path, in each app's brand colour.</p>
         <div class="mini-seg" role="radiogroup" aria-label="Measure" data-for="top"></div>
         <div class="chart" id="v-top"></div>
       </article>
 
       <article class="viz">
         <header><h3 id="v-app-title">One app, day by day</h3><span class="where">App detail</span></header>
-        <p>The typical session is the median, not the mean, so one long sitting cannot inflate it. The range's heaviest day sits in the corner.</p>
+        <p>The typical session is the median, so one long sitting cannot inflate it.</p>
         <div class="stats" id="v-app-stats"></div>
         <div class="viz-tools">
           <div class="mini-seg" role="radiogroup" aria-label="Measure" data-for="app"></div>
@@ -117,12 +117,12 @@ const ranges = [
 
       <article class="viz">
         <header><h3>Apps</h3><span class="where">By App</span></header>
-        <p>As a table or a grid of cards. Apps with 10 minutes or more, or 30 opens across 5 days, are listed; the rest fold behind a button that says what it folded.</p>
+        <p>As a table or a grid of cards. Apps barely used fold behind a button that says what it folded.</p>
         <div id="v-table"></div>
       </article>
     </div>
   </div>
-  <div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
 </section>
 
 <script src="../scripts/charts.js"></script>
