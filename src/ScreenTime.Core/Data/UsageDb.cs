@@ -48,9 +48,27 @@ public static class UsageDb
         conn.Open();
         Exec(conn, "PRAGMA busy_timeout = 10000;");
         Exec(conn, Schema.Sql);
-        SetMeta(conn, "schema_version", Schema.Version.ToString(CultureInfo.InvariantCulture));
+        if (StoredVersion(conn) is var stored && stored != Schema.Version)
+        {
+            // Two processes can open the first time at once: the version is read again under the write lock.
+            Exec(conn, "BEGIN IMMEDIATE");
+            try
+            {
+                if (StoredVersion(conn) is > 0 and < 4) Naming.AppPrefs.MoveKeys(conn);
+                SetMeta(conn, "schema_version", Schema.Version.ToString(CultureInfo.InvariantCulture));
+                Exec(conn, "COMMIT");
+            }
+            catch
+            {
+                Exec(conn, "ROLLBACK");
+                throw;
+            }
+        }
         return conn;
     }
+
+    private static int StoredVersion(SqliteConnection conn) =>
+        int.TryParse(Scalar(conn, "SELECT value FROM meta WHERE key = 'schema_version'") as string, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
 
     /// <summary>
     /// Open for reading, per use. Not pooled: the ingest writes on a schedule,

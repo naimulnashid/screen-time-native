@@ -74,7 +74,7 @@ public static class Placeholder
 
     public static ByAppData ByApp()
     {
-        var rows = Apps.Concat(["Notepad", "VLC", "Task Manager", "Windows Settings", "Snipping Tool", "Microsoft Store", "Setup (setup.exe)"])
+        var rows = Apps.Concat(["Notepad", "VLC", "Task Manager", "Windows Settings", "Snipping Tool", "Microsoft Store", "Setup"])
             .Select((name, i) => new AppRow
             {
                 Key = "placeholder-" + i,

@@ -131,6 +131,25 @@ public static class AppPrefs
         return MergeError.None;
     }
 
+    /// <summary>
+    /// Bring this PC's renames, colours, hides and merges over to the keys
+    /// <see cref="AppNames"/> gives now (version 4, 0.12.0). The caller holds
+    /// the transaction. A choice already stored under the new key wins.
+    /// </summary>
+    public static void MoveKeys(SqliteConnection db)
+    {
+        foreach (var (table, column) in new[] { ("app_renames", "app_key"), ("app_colours", "app_key"), ("app_hidden", "app_key"), ("app_merges", "app_key"), ("app_merges", "into_key") })
+            foreach (var old in ReadPairs(db, $"SELECT DISTINCT {column}, {column} FROM {table}", null).Keys)
+            {
+                var now = AppNames.CurrentKey(old);
+                if (now == old) continue;
+                UsageDb.Exec(db, $"UPDATE OR IGNORE {table} SET {column} = $n WHERE {column} = $o", ("$n", now), ("$o", old));
+                UsageDb.Exec(db, $"DELETE FROM {table} WHERE {column} = $o", ("$o", old));
+            }
+        // Two apps that were merged by hand may now be one.
+        UsageDb.Exec(db, "DELETE FROM app_merges WHERE app_key = into_key");
+    }
+
     public static string Message(MergeError e) => e switch
     {
         MergeError.UnknownApp => "That app is not in the history.",

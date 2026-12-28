@@ -83,7 +83,7 @@ public static class AppColors
     /// </summary>
     public static Dictionary<string, string> ReadLocal(string? path)
     {
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, string>(AppIcons.ByKey);
         if (path is null || !File.Exists(path)) return map;
         try
         {
@@ -98,7 +98,8 @@ public static class AppColors
     }
 
     public static string? Brand(string name, IReadOnlyDictionary<string, string>? local = null) =>
-        local?.GetValueOrDefault(name) ?? Builtin.GetValueOrDefault(name);
+        local?.GetValueOrDefault(name) ?? Builtin.GetValueOrDefault(name)
+        ?? (AppIcons.Former.TryGetValue(name, out var former) ? local?.GetValueOrDefault(former) : null);
 
     /// <summary>
     /// By rank, brands first. Ranking by all-time time (not a name hash, which

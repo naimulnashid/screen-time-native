@@ -18,7 +18,7 @@ namespace ScreenTime.Core.Data;
 /// </remarks>
 public static class Schema
 {
-    public const int Version = 3;
+    public const int Version = 4;
 
     public const string Sql = """
         PRAGMA journal_mode = WAL;

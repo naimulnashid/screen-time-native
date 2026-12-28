@@ -32,8 +32,16 @@ public class NameTests
         var vs = AppNames.Resolve(@"C:\Program Files (x86)\Microsoft Visual Studio\Installer\setup.exe");
         var nv = AppNames.Resolve(@"C:\Temp\NVIDIA\setup.exe");
         Assert.NotEqual(vs.Key, nv.Key);
-        Assert.Equal("Installer (setup.exe)", vs.Name);
-        Assert.Equal("exe:nvidia/setup", nv.Key);
+        // "Installer" says nothing about whose it is, so the folder above names it.
+        Assert.Equal("Visual Studio Setup", vs.Name);
+        Assert.Equal("NVIDIA Setup", nv.Name);
+        Assert.Equal("setup:nvidia", nv.Key);
+        Assert.Equal(vs, AppNames.Resolve(@"C:\Program Files (x86)\Microsoft Visual Studio\Installer.4cbd5917dcc34673b22b5225d31c1bee\setup.exe"));
+        // A folder made up for one run names nothing.
+        Assert.Equal("Setup", AppNames.Resolve(@"C:\Users\x\AppData\Local\Temp\7zS888C3C0A\setup.exe").Name);
+        Assert.Equal("Setup", AppNames.Resolve(@"C:\ProgramData\Vendor\post\2c887cb5111280659498a1a623b6d184\setup.exe").Name);
+        Assert.Equal("OBS Studio Updater", AppNames.Resolve(@"C:\Users\x\AppData\Roaming\obs-studio\updates\updater.exe").Name);
+        Assert.Equal("Nilesoft Shell", AppNames.Resolve(@"C:\Program Files\Nilesoft Shell\shell.exe").Name);
     }
 
     [Fact]
@@ -42,7 +50,93 @@ public class NameTests
         Assert.Equal("Internet Speed Meter", AppNames.Resolve(@"C:\Tools\InternetSpeedMeter.exe").Name);
         Assert.Equal("HWiNFO64", AppNames.Resolve(@"C:\Tools\HWiNFO64.exe").Name);
         Assert.Equal("exe:internetspeedmeter", AppNames.Resolve(@"C:\Tools\InternetSpeedMeter.exe").Key);
-        Assert.Equal("Installer (hwi64_852.tmp)", AppNames.Resolve(@"C:\Users\x\AppData\Local\Temp\is-1\hwi64_852.tmp").Name);
+        Assert.Equal("HWiNFO64 Setup", AppNames.Resolve(@"C:\Users\x\AppData\Local\Temp\is-1\hwi64_852.tmp").Name);
+    }
+
+    [Theory]
+    [InlineData("AnyDesk", "AnyDesk")]
+    [InlineData("HandBrake", "HandBrake")]
+    [InlineData("MiniMax Code", "MiniMax Code")]
+    [InlineData("quick-look", "Quick Look")]
+    [InlineData("zotero", "Zotero")]
+    [InlineData("qBittorrent", "qBittorrent")]
+    [InlineData("PowerToys.ImageResizer", "PowerToys Image Resizer")]
+    [InlineData("AnyDeskUninst728e", "AnyDesk Uninstaller")]
+    [InlineData("UniversalUninstaller", "Universal Uninstaller")]
+    [InlineData("Un_A", "Uninstaller")]
+    [InlineData("_unins.tmp", "Uninstaller")]
+    // A portable program carries its version too, and is not an installer.
+    [InlineData("rufus-4.5", "Rufus")]
+    [InlineData("cpuz_x64", "Cpuz")]
+    [InlineData("notepad++", "Notepad++")]
+    [InlineData("python3.12", "Python3.12")]
+    [InlineData("Windows Something", "Windows Something")]
+    public void AFileNameReadsLikeAName(string file, string name) => Assert.Equal(name, AppNames.Resolve(file).Name);
+
+    [Theory]
+    [InlineData("qbittorrent_5.3.1_x64_setup", "qBittorrent Setup")]
+    [InlineData("vlc-3.0.24-win64", "VLC Setup")]
+    [InlineData("HandBrake-1.11.2-x86_64-Win_GUI", "HandBrake Setup")]
+    [InlineData("DaVinci_Resolve_21.1_Windows", "DaVinci Resolve Setup")]
+    [InlineData("SetupResolve", "DaVinci Resolve Setup")]
+    [InlineData("CodeSetup-stable-3.21.18.tmp", "VS Code Setup")]
+    [InlineData("AntigravitySetup-stable-9e3a5da5d6731effd57d47d88bbe5df14ac6ccdd.tmp", "Antigravity Setup")]
+    [InlineData("GitHub Copilot-1.3.0-installer", "GitHub Copilot Setup")]
+    [InlineData("windowsdesktop-runtime-8.0.30-win-x64", ".NET Desktop Runtime Setup")]
+    [InlineData("BCUninstaller_6.3.0_setup.tmp", "BCUninstaller Setup")]
+    [InlineData("zen.installer", "Zen Setup")]
+    [InlineData("Insta360_Studio_6.0.6_beta1_insta360(RC_build98)_20260923_123213_1790138198382.tmp", "Insta360 Studio Setup")]
+    public void AnInstallerIsNamedForItsProduct(string file, string name) => Assert.Equal(name, AppNames.Resolve(file).Name);
+
+    [Fact]
+    public void AnInstallerIsOneAppAcrossVersionsAndNeverTheProgram()
+    {
+        var a = AppNames.Resolve(@"C:\Users\x\Downloads\qbittorrent_5.3.0_x64_setup.exe");
+        Assert.Equal(a.Key, AppNames.Resolve("qbittorrent_5.3.1_x64_setup").Key);
+        Assert.NotEqual(a.Key, AppNames.Resolve("qbittorrent").Key);
+        Assert.Equal("Foo Setup", AppNames.Resolve(@"C:\Users\x\AppData\Local\foo-updater\pending\Foo-1.2.3-win-x64.exe").Name);
+    }
+
+    [Fact]
+    public void ChoicesStoredUnderAnOlderKeyMoveOnce()
+    {
+        const string setup = "exe:antigravitysetup-stable-9e3a5da5d6731effd57d47d88bbe5df14ac6ccdd.tmp";
+        Assert.Equal("setup:antigravity", AppNames.CurrentKey(setup));
+        Assert.Equal("exe:pwsh", AppNames.CurrentKey("appx:microsoft.powershell_8wekyb3d8bbwe"));
+        foreach (var same in new[] { "exe:code", "exe:7-zip", "exe:shellexperiencehost", "exe:installer/setup", "appx:claude_pzs8sxrjxfjjc", "exe:pwsh", "exe:python", "setup:antigravity" })
+            Assert.Equal(same, AppNames.CurrentKey(same));
+
+        using var db = new TestDb();
+        UsageDb.Exec(db.Conn, "INSERT INTO app_merges VALUES ($k, 'exe:antigravity', 'x'), ('appx:microsoft.powershell_8wekyb3d8bbwe', 'exe:pwsh', 'x')", ("$k", setup));
+        UsageDb.Exec(db.Conn, "INSERT INTO app_colours VALUES ('exe:pythonw', '#111111', 'x'), ('exe:python', '#222222', 'x')");
+        AppPrefs.MoveKeys(db.Conn);
+        Assert.Equal(new Dictionary<string, string> { ["setup:antigravity"] = "exe:antigravity" }, AppPrefs.ReadMerges(db.Conn));
+        Assert.Equal(new Dictionary<string, string> { ["exe:python"] = "#222222" }, ColorOverrides.Read(db.Conn));
+    }
+
+    [Fact]
+    public void ALogoAndColourSurviveARespelledName()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "ScreenTimeNative-former-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "msinfo32.jpg"), "");
+            File.WriteAllText(Path.Combine(dir, "Power Toys.Shortcut Guide.png"), "");
+            var map = AppIcons.Map(dir);
+            Assert.NotNull(AppIcons.Find(map, "System Information"));
+            Assert.NotNull(AppIcons.Find(map, "PowerToys Shortcut Guide"));
+
+            var json = Path.Combine(dir, "colours.json");
+            File.WriteAllText(json, """{ "Any Desk": "#ef443b", "msinfo32": "#2748a9" }""");
+            var local = AppColors.ReadLocal(json);
+            Assert.Equal("#ef443b", AppColors.Brand("AnyDesk", local));
+            Assert.Equal("#2748a9", AppColors.Brand("System Information", local));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 
     [Fact]

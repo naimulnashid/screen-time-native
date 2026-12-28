@@ -99,6 +99,8 @@ public static class WebImport
                   WHERE excluded.updated_at > app_colours.updated_at
                 """, ("$d", WebDeviceId)) : 0;
             tx.Commit();
+            // The web dashboard names keys the way this app did before 0.12.0.
+            Naming.AppPrefs.MoveKeys(target);
 
             UsageDb.SetMeta(target, "imported_from_web", UsageDb.NowIso());
             if (cutoff[0] != '9') UsageDb.SetMeta(target, "web_import_cutoff", cutoff);

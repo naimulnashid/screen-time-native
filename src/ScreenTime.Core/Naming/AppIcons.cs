@@ -34,8 +34,27 @@ public static class AppIcons
         ["Console Host"] = "Windows Terminal",
     };
 
-    /// <summary>The web dashboard's <c>logoKey()</c>: lowercase, no spaces.</summary>
-    public static string Key(string name) => new string(name.Where(c => !char.IsWhiteSpace(c)).ToArray()).ToLowerInvariant();
+    /// <summary>
+    /// Names before 0.12.0 that a logo file or a <c>colours.json</c> entry may
+    /// still carry, where <see cref="Key"/> cannot match them. Used only when
+    /// nothing is filed under the name shown now.
+    /// </summary>
+    public static readonly Dictionary<string, string> Former = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Calculator"] = "Windows Calculator",
+        ["Media Player"] = "Zune Music",
+        ["Microsoft Teams"] = "MSTeams",
+        ["PowerToys Color Picker"] = "PowerToys.ColorPickerUI",
+        ["System Information"] = "msinfo32",
+        ["Windows Security"] = "Sec HealthUI",
+        ["Windows Widgets"] = "Web Experience",
+    };
+
+    /// <summary>Lowercase, no spaces, dots, dashes or underscores: a logo survives a respelled name.</summary>
+    public static string Key(string name) => new string(name.Where(c => !char.IsWhiteSpace(c) && c is not ('.' or '-' or '_')).ToArray()).ToLowerInvariant();
+
+    /// <summary>Compares display names by <see cref="Key"/>.</summary>
+    public static readonly IEqualityComparer<string> ByKey = EqualityComparer<string>.Create((a, b) => Key(a ?? "") == Key(b ?? ""), s => Key(s).GetHashCode());
 
     /// <summary>
     /// Every name that resolves to a logo, keyed by <see cref="Key"/>. File
@@ -60,6 +79,8 @@ public static class AppIcons
         foreach (var (stem, icon) in byStem) map[stem] = icon;
         foreach (var (name, stem) in Aliases)
             if (byStem.TryGetValue(Key(stem), out var icon)) map[Key(name)] = icon;
+        foreach (var (name, former) in Former)
+            if (byStem.TryGetValue(Key(former), out var icon)) map.TryAdd(Key(name), icon);
         foreach (var (name, @base) in renamed ?? [])
             if (Key(name) != Key(@base) && !map.ContainsKey(Key(name)) && map.TryGetValue(Key(@base), out var from))
                 map[Key(name)] = from;
