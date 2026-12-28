@@ -87,6 +87,14 @@ public static class AppIcons
         return map;
     }
 
+    /// <summary>Whether a logo file is this app's own, under its name now or a <see cref="Former"/> one.</summary>
+    public static bool IsNamedFor(string file, string displayName)
+    {
+        if (!Renderable.Contains(System.IO.Path.GetExtension(file))) return false;
+        var stem = Key(System.IO.Path.GetFileNameWithoutExtension(file));
+        return stem == Key(FileStemFor(displayName)) || (Former.TryGetValue(displayName, out var former) && stem == Key(former));
+    }
+
     public static AppIcon? Find(IReadOnlyDictionary<string, AppIcon> map, string name) => map.GetValueOrDefault(Key(name));
 
     /// <summary>A file name for a logo set from the app: the display name, made safe.</summary>

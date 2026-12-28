@@ -225,7 +225,11 @@ public static partial class AppNames
         "programdata", "windows", "system32", "syswow64",
     };
 
-    private static readonly string[] SystemDirs = [@"\windows\", @"\system32\", @"\syswow64\"];
+    // The Windows folder itself, at the root of a drive: a project's own
+    // "windows" folder is not part of Windows, nor is an installer unpacked
+    // into Windows' TEMP.
+    [GeneratedRegex(@"^[a-z]:\\windows\\(?!temp\\)", RegexOptions.IgnoreCase)]
+    private static partial Regex WindowsFolder();
 
     public const string UnknownKey = "unknown";
 
@@ -390,11 +394,10 @@ public static partial class AppNames
         var raw = (identity ?? "").Trim();
         if (raw.Length == 0) return new ResolvedApp(UnknownKey, "Unknown", true);
 
-        var lower = raw.ToLowerInvariant();
         var isPath = raw.Contains('\\') || raw.Contains('/');
         var baseName = Basename(raw).ToLowerInvariant();
         var packaged = isPath ? Packaged(raw) : null;
-        var inSystemDir = isPath && SystemDirs.Any(lower.Contains);
+        var inSystemDir = isPath && WindowsFolder().IsMatch(raw);
 
         if (KnownApps.TryGetValue(baseName, out var known))
             return new ResolvedApp(known.Key ?? packaged?.Key ?? $"exe:{baseName}", known.Name, known.System);

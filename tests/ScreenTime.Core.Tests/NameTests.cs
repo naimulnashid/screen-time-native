@@ -125,6 +125,8 @@ public class NameTests
             File.WriteAllText(Path.Combine(dir, "Power Toys.Shortcut Guide.png"), "");
             var map = AppIcons.Map(dir);
             Assert.NotNull(AppIcons.Find(map, "System Information"));
+            Assert.True(AppIcons.IsNamedFor(Path.Combine(dir, "msinfo32.jpg"), "System Information"));
+            Assert.False(AppIcons.IsNamedFor(Path.Combine(dir, "msinfo32.jpg"), "Notepad"));
             Assert.NotNull(AppIcons.Find(map, "PowerToys Shortcut Guide"));
 
             var json = Path.Combine(dir, "colours.json");
@@ -148,6 +150,14 @@ public class NameTests
         Assert.True(AppNames.Resolve(@"C:\Windows\System32\cmd.exe").System);
         Assert.Equal("Unknown", AppNames.Resolve("").Name);
     }
+
+    [Theory]
+    [InlineData(@"C:\Windows\System32\SomeTool.exe", true)]
+    [InlineData(@"C:\WINDOWS\SystemApps\Some.Thing_cw5n1h2txyewy\SomeThing.exe", true)]
+    [InlineData(@"D:\Projects\Notes\windows\artifacts\app\Notes.App.exe", false)]
+    [InlineData(@"D:\Backup\system32\SomeTool.exe", false)]
+    [InlineData(@"C:\Windows\Temp\{186B5913-CF7C-4F68-B543-85E9824E8D12}\.be\SomeBundle.exe", false)]
+    public void OnlyWindowsOwnFolderIsSystem(string path, bool system) => Assert.Equal(system, AppNames.Resolve(path).System);
 
     [Fact]
     public void TwoExesCanBeOneApp()
