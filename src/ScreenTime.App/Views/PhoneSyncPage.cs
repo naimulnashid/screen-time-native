@@ -119,7 +119,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
     private Border RunsPanel(PhoneSyncData data)
     {
         var table = new DataTable([
-            new("Sent"), new("Status", Left: true), new("Stored"), new("Rejected"), new("Took", Optional: true), new("Backup", Left: true),
+            new("Sent"), new("Status", Left: true), new("Stored"), new("Rejected"), new("Took", Hide: 1), new("Backup", Left: true, Hide: 2),
         ]) { RowPadding = 11 };
         foreach (var r in data.Runs)
         {
