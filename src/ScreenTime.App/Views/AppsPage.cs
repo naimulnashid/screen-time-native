@@ -49,8 +49,6 @@ public sealed class AppsPage(PageContext ctx) : IPage
         var data = _data!;
         var page = new StackPanel();
         var days = $"{data.DaysWithData} day{(data.DaysWithData == 1 ? "" : "s")}";
-        page.Children.Add(Parts.PageHead("By App", $"{data.Apps.Count} app{(data.Apps.Count == 1 ? "" : "s")} across {days}"));
-
         if (data.Apps.Count == 0) return Shell.NoData(ctx);
 
         void Open(RankBar b) => ctx.Navigate(new Route(PageKind.App, b.Id));
@@ -106,7 +104,7 @@ public sealed class AppsPage(PageContext ctx) : IPage
                 return List(data, rise && listRise);
             }));
             return Ui.Panel("Apps",
-                (folded ? AppList.Rule + " " : "") + Adds(ctx.State.Phone),
+                $"{data.Apps.Count} app{(data.Apps.Count == 1 ? "" : "s")} across {days}. " + (folded ? AppList.Rule + " " : "") + Adds(ctx.State.Phone),
                 ViewToggle(redraw), apps, rise);
         }));
         return page;

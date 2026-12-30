@@ -107,12 +107,12 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
 
         var days = $"{app.Days} day{(app.Days == 1 ? "" : "s")}";
         var cards = Parts.Grid(215,
-            Parts.FigureCard("Total", Parts.DurationValue(app.Ms, OnyxTheme.AccentBrightBrush), $"across {days}"),
-            Parts.FigureCard("Opens", Parts.CountValue(app.Opens, null), "times brought to the foreground", 60),
+            Parts.FigureCard(LineIcon.Clock, "Total", Parts.DurationValue(app.Ms, OnyxTheme.AccentBrightBrush), $"across {days}"),
+            Parts.FigureCard(LineIcon.MousePointerClick, "Opens", Parts.CountValue(app.Opens, null), "times brought to the foreground", 60),
             // Median, not mean: one four-hour sitting drags a mean somewhere no
             // actual visit ever was.
-            Parts.FigureCard("Typical session", Parts.DurationValue(app.MedianMs, null), "median, not mean", 120),
-            Parts.FigureCard("Longest", Parts.DurationValue(app.LongestMs, null), "single unbroken session", 180));
+            Parts.FigureCard(LineIcon.Timer, "Typical session", Parts.DurationValue(app.MedianMs, null), "median, not mean", 120),
+            Parts.FigureCard(LineIcon.Hourglass, "Longest", Parts.DurationValue(app.LongestMs, null), "single unbroken session", 180));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 

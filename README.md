@@ -451,7 +451,8 @@ Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 Please leave your own usage data, app lists and device names out of reports.
 
 Released under the [MIT](LICENSE) license. Geist is © Vercel, under the SIL
-Open Font License (`src/ScreenTime.App/Assets/Fonts/OFL.txt`).
+Open Font License (`src/ScreenTime.App/Assets/Fonts/OFL.txt`). The line icons are
+[Lucide](https://lucide.dev)'s (`src/ScreenTime.App/Assets/Lucide-LICENSE.txt`).
 
 Questions and bug reports go to the
 [issue tracker](https://github.com/naimulnashid/screen-time-native/issues).

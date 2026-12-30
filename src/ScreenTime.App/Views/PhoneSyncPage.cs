@@ -40,8 +40,6 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         var data = _data!;
         var device = ctx.State.Phone;
         var page = new StackPanel();
-        page.Children.Add(Parts.PageHead("Sync Status", "The phone uploads on its own schedule, through the cloud inbox; this PC empties it every 15 minutes."));
-
         // A phone whose newest upload was a direct post (imported history) has
         // no inbox set up, so nothing new from it can reach this app.
         if (data.Runs.FirstOrDefault(r => r.Status == "success") is { Source: "android-events" })
@@ -60,7 +58,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
     private static Border ReachCard(PhoneSyncData data)
     {
         var value = Ui.Text(data.ReachHours is { } h ? $"{Math.Round(h):0} hours" : "unknown", TextStyle.Stat, 650, OnyxTheme.AccentBrightBrush, -0.035);
-        return Parts.FigureCard("How far back Android remembers",
+        return Parts.FigureCard(LineIcon.History, "How far back Android remembers",
             value, "Measured on the phone at its last sync. Older events are gone from the phone, so it must sync well inside this; if the figure falls, sync more often.");
     }
 
@@ -73,13 +71,13 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         var sub = data.LastSuccess is { } ls
             ? $"Sent {Format.DateTimeLocal(ls.StartedAt)}{(ls.Source == "android-inbox" && ls.FinishedAt is { } f ? $", landed {Format.DateTimeLocal(f)}" : "")}."
             : "No upload has landed yet.";
-        return Parts.FigureCard("Last upload", value, sub, 60);
+        return Parts.FigureCard(LineIcon.CloudUpload, "Last upload", value, sub, 60);
     }
 
     private static Border StoredCard(PhoneSyncData data, PhoneDevice? device)
     {
         var stack = new StackPanel { Spacing = 7 };
-        stack.Children.Add(Parts.StatLabel("Stored"));
+        stack.Children.Add(Parts.StatLabel(LineIcon.Database, "Stored"));
         void Row(string label, string value)
         {
             var row = new Grid();
@@ -158,7 +156,7 @@ public sealed class PhoneSyncPage(PageContext ctx) : IPage
         }
 
         return Ui.Panel("Run history",
-            "Newest first, this phone's uploads only. Sent is when the phone sent it; an upload through the inbox lands when this PC next empties it.",
+            "Newest first, this phone's uploads only. Sent is when the phone sent it; an upload through the inbox lands when this PC next empties it, every 15 minutes.",
             null, body);
     }
 }

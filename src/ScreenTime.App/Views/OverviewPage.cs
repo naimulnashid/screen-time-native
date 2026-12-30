@@ -71,9 +71,9 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // reports a fifteenth of the truth.
         var isToday = data.LatestDate == Core.Data.Time.LocalToday();
         var cards = Parts.Grid(300,
-            Parts.StatCard(isToday ? "Today" : "Latest day", data.Latest, isToday ? "so far" : Format.DayShort(data.LatestDate), accent: true),
-            Parts.StatCard("Daily average", data.DailyAverage, $"over {days} with data", delay: 60),
-            Parts.StatCard("All", data.Total, $"{data.AppCount} app{(data.AppCount == 1 ? "" : "s")}", delay: 120));
+            Parts.StatCard(LineIcon.Clock, isToday ? "Today" : "Latest day", data.Latest, isToday ? "so far" : Format.DayShort(data.LatestDate), accent: true),
+            Parts.StatCard(LineIcon.ChartColumn, "Daily average", data.DailyAverage, $"over {days} with data", delay: 60),
+            Parts.StatCard(LineIcon.Infinity, "All", data.Total, $"{data.AppCount} app{(data.AppCount == 1 ? "" : "s")}", delay: 120));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
 
@@ -123,9 +123,9 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var isToday = data.LatestDate == Core.Data.Time.LocalToday();
         var measure = screen ? "screen on" : "in apps";
         var cards = Parts.Grid(300,
-            Parts.StatCard(isToday ? "Today" : "Latest day", data.Latest, isToday ? $"{measure}, so far" : $"{measure} · {Format.DayShort(data.LatestDate)}", accent: true),
-            Parts.StatCard("Daily average", data.DailyAverage, $"over {days} with data", delay: 60),
-            Parts.StatCard("All", data.Total, $"{data.AppCount} app{(data.AppCount == 1 ? "" : "s")}", delay: 120));
+            Parts.StatCard(LineIcon.Clock, isToday ? "Today" : "Latest day", data.Latest, isToday ? $"{measure}, so far" : $"{measure} · {Format.DayShort(data.LatestDate)}", accent: true),
+            Parts.StatCard(LineIcon.ChartColumn, "Daily average", data.DailyAverage, $"over {days} with data", delay: 60),
+            Parts.StatCard(LineIcon.Infinity, "All", data.Total, $"{data.AppCount} app{(data.AppCount == 1 ? "" : "s")}", delay: 120));
         cards.Margin = new Thickness(0, 0, 0, 18.4);
         page.Children.Add(cards);
         // How many times the phone was picked up: one per unlock session, the
@@ -134,9 +134,9 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         if (screen)
         {
             var unlocks = Parts.Grid(300,
-                Parts.FigureCard(isToday ? "Unlocks today" : "Unlocks, latest day", Parts.CountValue(phone.UnlocksLatest), isToday ? "pick-ups, so far" : "pick-ups", 180),
-                Parts.FigureCard("Unlocks per day", Parts.CountValue(phone.UnlocksPerDay), $"over {days} with data", 240),
-                Parts.FigureCard("All unlocks", Parts.CountValue(phone.UnlocksTotal), "pick-ups in all history", 300));
+                Parts.FigureCard(LineIcon.LockOpen, isToday ? "Unlocks today" : "Unlocks, latest day", Parts.CountValue(phone.UnlocksLatest), isToday ? "pick-ups, so far" : "pick-ups", 180),
+                Parts.FigureCard(LineIcon.ChartColumn, "Unlocks per day", Parts.CountValue(phone.UnlocksPerDay), $"over {days} with data", 240),
+                Parts.FigureCard(LineIcon.Infinity, "All unlocks", Parts.CountValue(phone.UnlocksTotal), "pick-ups in all history", 300));
             unlocks.Margin = new Thickness(0, 0, 0, 18.4);
             page.Children.Add(unlocks);
         }

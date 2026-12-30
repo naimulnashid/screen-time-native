@@ -60,8 +60,6 @@ public sealed class SyncPage(PageContext ctx) : IPage
     {
         var data = _data!;
         var page = new StackPanel();
-        page.Children.Add(Parts.PageHead("Sync Status", null));
-
         var missing = _task is { Exists: false };
         var broken = data.ConsecutiveFailures >= 2;
         if (missing)
@@ -115,7 +113,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
         if (_sampler.Alive && _sampler.InFlight is { } f)
             sub = $"Last tick {_sampler.StaleSeconds}s ago. Currently {(_currentApp is not null ? "in " + _currentApp : f.Kind)} for {Format.Duration(f.Ms)} - written when the foreground changes, so it is not in the totals yet.";
         else sub = _sampler.Updated is { } u ? $"Last heartbeat {Format.DateTimeLocal(u)}" : "No heartbeat has ever been written.";
-        return Parts.FigureCard("Sampler", value, sub);
+        return Parts.FigureCard(LineIcon.Activity, "Sampler", value, sub);
     }
 
     private static Border SavedCard(SyncData data)
@@ -126,13 +124,13 @@ public sealed class SyncPage(PageContext ctx) : IPage
         var value = Ui.Text(hours is { } h ? Format.Relative(h) : "never", TextStyle.Stat, 650, stale ? OnyxTheme.DangerBrush : OnyxTheme.AccentBrightBrush, -0.035);
         var sub = (data.LastSuccess is { } ls ? $"Every 15 minutes while the sampler runs. Last at {Format.DateTimeLocal(ls.StartedAt)}." : "No successful save recorded.")
             + (backup is null ? "" : $" Backup: {(backup == "ok" ? "OK" : backup)}.");
-        return Parts.FigureCard("Last saved", value, sub, 60);
+        return Parts.FigureCard(LineIcon.Save, "Last saved", value, sub, 60);
     }
 
     private static Border StoredCard(SyncData data)
     {
         var stack = new StackPanel { Spacing = 7 };
-        stack.Children.Add(Parts.StatLabel("Stored"));
+        stack.Children.Add(Parts.StatLabel(LineIcon.Database, "Stored"));
         void Row(string label, string value)
         {
             var row = new Grid();
