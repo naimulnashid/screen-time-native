@@ -134,8 +134,15 @@ public static class Shell
             RequestedTheme = OnyxTheme.IsLight ? ElementTheme.Light : ElementTheme.Dark,
         };
         if (await Ui.Accented(dialog).ShowAsync() != ContentDialogResult.Primary) return;
-        var device = DeviceSettings.Load(state.DataDir);
-        device.DeviceLabel = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim();
-        state.SaveDevice(device);
+        try
+        {
+            var device = DeviceSettings.ForChange(state.DataDir);
+            device.DeviceLabel = string.IsNullOrWhiteSpace(name.Text) ? null : name.Text.Trim();
+            state.SaveDevice(device);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await ShowMessage(ctx.Window, "The setting was not saved", ex.Message);
+        }
     }
 }

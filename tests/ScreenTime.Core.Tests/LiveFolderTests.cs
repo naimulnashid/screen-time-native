@@ -133,4 +133,14 @@ public sealed class LiveFolderTests : IDisposable
         Assert.Throws<IOException>(() => AppPaths.DatabasePath(Data));
         Assert.Throws<IOException>(() => LiveFolder.Open(Data, true));
     }
+
+    [Fact]
+    public void AnUnreadableSettingsFileIsNeverSavedOverWithDefaults()
+    {
+        new DeviceSettings { DeviceLabel = "My PC" }.Save(Data);
+        Assert.Equal("My PC", DeviceSettings.ForChange(Data).DeviceLabel);
+        File.WriteAllText(AppPaths.SettingsPath(Data), "{ half a file");
+        Assert.Null(DeviceSettings.Load(Data).DeviceLabel);
+        Assert.Throws<IOException>(() => DeviceSettings.ForChange(Data));
+    }
 }
