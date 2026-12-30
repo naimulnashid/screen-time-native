@@ -24,6 +24,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
 {
     private OverviewData? _data;
     private List<(string Date, long Total)> _heat = [];
+    private Dictionary<string, (string Name, long Total)> _top = [];
     private long _rows;
     private int _stackRange = Scope.DefaultChartDays;
     // Not remembered: the card opens on Time, the primary measure.
@@ -35,6 +36,7 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         var q = ctx.State.Current!;
         _data = q.Overview(Scope.All);
         _heat = q.HeatmapDays();
+        _top = q.TopApps();
         _rows = _data.LatestDate is null ? q.RowCount() : 1;
     }
 
@@ -342,19 +344,28 @@ public sealed class OverviewPage(PageContext ctx) : IPage
     private static string Unrecorded(bool phone) =>
         $"Outlined days were never recorded - {(phone ? "before the phone first synced, or evicted before it did" : "before the sampler existed, or while it was not running")} - which is not the same as a quiet day.";
 
-    private Microsoft.UI.Xaml.Controls.StackPanel ActivityBody() => HeatBody(ctx, _heat, new Route(PageKind.Activity));
+    private Microsoft.UI.Xaml.Controls.StackPanel ActivityBody() => HeatBody(ctx, _heat, new Route(PageKind.Activity), TopDetails(_top));
+
+    /// <summary>Even steps: a day cannot pass 24 hours, so no one day flattens the rest.</summary>
+    public static HeatmapKey HeatKey(IReadOnlyList<HeatmapBlock> blocks) =>
+        new(blocks, blocks.Count == 0 ? 0 : blocks.Max(b => b.Peak), ms => Format.Duration(ms));
+
+    /// <summary>Under a day's time on a whole device's map: the app it mostly went to.</summary>
+    public static Func<string, TooltipDetail?> TopDetails(IReadOnlyDictionary<string, (string Name, long Total)> top) =>
+        iso => top.TryGetValue(iso, out var app) ? new TooltipDetail([new(app.Name, Format.Duration(app.Total))]) : null;
 
     /// <summary>The last six months, with Expand to <paramref name="all"/>. Shared with the app page.</summary>
-    public static Microsoft.UI.Xaml.Controls.StackPanel HeatBody(PageContext ctx, IReadOnlyList<(string Date, long Total)> days, Route all)
+    public static Microsoft.UI.Xaml.Controls.StackPanel HeatBody(PageContext ctx, IReadOnlyList<(string Date, long Total)> days, Route all, Func<string, TooltipDetail?> details)
     {
         var block = Heatmap.Recent(days);
         var body = new Microsoft.UI.Xaml.Controls.StackPanel();
-        body.Children.Add(new HeatmapView(block, block.Peak, ms => Format.Duration(ms), Format.DayLong));
+        var key = HeatKey([block]);
+        body.Children.Add(new HeatmapView(block, key, Format.DayLong, details: details));
         // Always offered: a control that appears only once the history is long
         // enough is one nobody finds.
         var expand = Ui.Chip("Expand", false, small: true);
         expand.Click += (_, _) => ctx.Navigate(all);
-        body.Children.Add(HeatmapView.Legend(HeatSummary(block.Total, block.ActiveDays, " in the last 6 months"), expand));
+        body.Children.Add(HeatmapView.Legend(key, HeatSummary(block.Total, block.ActiveDays, " in the last 6 months"), expand));
         return body;
     }
 

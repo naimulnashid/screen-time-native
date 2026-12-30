@@ -62,6 +62,16 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         return [.. recorded.Select(d => (d.Date, ms.GetValueOrDefault(d.Date)))];
     }
 
+    /// <summary>Under the app's time on a day: how much of that day's whole it was.</summary>
+    public static Func<string, TooltipDetail?> HeatDetails(AppDetail? app, IEnumerable<(string Date, long Total)> recorded)
+    {
+        var mine = HeatDays(app, recorded).ToDictionary(d => d.Date, d => d.Total);
+        var all = recorded.ToDictionary(d => d.Date, d => d.Total);
+        return iso => mine.GetValueOrDefault(iso) is var ms and > 0 && all.GetValueOrDefault(iso) is var day and > 0
+            ? new TooltipDetail([new("All apps", Format.Duration(day), Charts.FormatShare(Math.Min(100, Charts.ShareOf(ms, day))))])
+            : null;
+    }
+
     /// <summary>Shorter than the overview's note, which says why a day is outlined: this one shares its line with a name.</summary>
     public static string HeatNote(string app) => $"Time in {app} per day. Outlined days were never recorded, which is not the same as a quiet day.";
 
@@ -149,7 +159,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
 
         // ---- Activity, where the overview has it
         page.Children.Add(Ui.Panel("Activity", HeatNote(app.Name), null,
-            OverviewPage.HeatBody(ctx, HeatDays(app, _recorded), new Route(PageKind.Activity, app.Key))));
+            OverviewPage.HeatBody(ctx, HeatDays(app, _recorded), new Route(PageKind.Activity, app.Key), HeatDetails(app, _recorded))));
 
         // ---- Shape of the day, after the heat map as on the overview: time
         // or opens by hour, the same switch.

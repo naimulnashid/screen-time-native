@@ -264,6 +264,22 @@ public sealed class UsageQueries(string databasePath, string? coloursPath = null
               FROM windows_segments WHERE kind <> 'gap' GROUP BY local_date ORDER BY local_date
             """, r => (r.GetString(0), L(r, 1))));
 
+    public Dictionary<string, (string Name, long Total)> TopApps() => With(db =>
+    {
+        var resolve = Resolver(db);
+        var hidden = AppPrefs.ReadHidden(db);
+        return TopOf(Rows(db, "SELECT local_date, app_path, SUM(duration_ms) FROM windows_segments WHERE kind = 'app' GROUP BY local_date, app_path",
+                r => (D: r.GetString(0), N: resolve(r.GetString(1)), Ms: L(r, 2)))
+            .Where(x => x.Ms > 0 && !hidden.Contains(x.N.Key))
+            .Select(x => (x.D, x.N.Key, x.N.Name, x.Ms)));
+    });
+
+    /// <summary>Each day's biggest thing: its name and its amount. A tie goes to the first name, so a reload never changes it.</summary>
+    internal static Dictionary<string, (string Name, long Total)> TopOf(IEnumerable<(string Date, string Key, string Name, long Total)> rows) =>
+        rows.GroupBy(x => x.Date).ToDictionary(d => d.Key, d => d.GroupBy(x => x.Key)
+            .Select(a => (a.First().Name, Total: a.Sum(x => x.Total)))
+            .OrderByDescending(a => a.Total).ThenBy(a => a.Name, StringComparer.Ordinal).First());
+
     // ---- By App ------------------------------------------------------------------------------
 
     public ByAppData ByApp(Scope scope) => With(db =>

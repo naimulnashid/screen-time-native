@@ -1,6 +1,7 @@
 using System.Text;
 using ScreenTime.Core.Collect;
 using ScreenTime.Core.Data;
+using ScreenTime.Core.Naming;
 using ScreenTime.Core.Query;
 using ScreenTime.Core.Sample;
 using Microsoft.Data.Sqlite;
@@ -128,6 +129,12 @@ public class IngestTests
         // Two Code spans with the lock screen between them are two opens.
         Assert.Equal(2, apps.Apps[0].Opens);
         Assert.Equal(o.Total, apps.Apps.Sum(a => a.Ms));
+
+        // The heat map's tooltip: the day's longest, hidden apps left out, the day itself unchanged.
+        Assert.Equal(("VS Code", 40 * 60_000L), q.TopApps()[o.LatestDate!]);
+        AppPrefs.SetHidden(db.Conn, "exe:code", true);
+        Assert.Equal(("Google Chrome", 10 * 60_000L), Assert.Single(q.TopApps()).Value);
+        AppPrefs.SetHidden(db.Conn, "exe:code", false);
 
         var detail = q.AppDetailFor("exe:code", Scope.All)!;
         Assert.Equal(40 * 60_000L, detail.Ms);

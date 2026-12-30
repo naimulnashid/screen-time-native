@@ -25,6 +25,9 @@ public interface IDeviceQueries
 
     List<(string Date, long Total)> HeatmapDays();
 
+    /// <summary>The app used the longest each day, hidden ones left out, for the heat map's tooltip.</summary>
+    Dictionary<string, (string Name, long Total)> TopApps();
+
     long RowCount();
 
     ByAppData ByApp(Scope scope);

@@ -333,6 +333,16 @@ public sealed partial class PhoneQueries(string databasePath, string deviceId, s
             .GroupBy(b => b.Date).Select(g => (g.Key, g.Sum(b => b.Ms))).OrderBy(x => x.Key, StringComparer.Ordinal).ToList();
     });
 
+    public Dictionary<string, (string Name, long Total)> TopApps() => With(db =>
+    {
+        var resolve = Resolver(db);
+        var hidden = AppPrefs.ReadHidden(db, DeviceId);
+        return UsageQueries.TopOf(Rows(db, "SELECT local_date, package_name, SUM(duration_ms) FROM android_segments WHERE device_id = $p0 GROUP BY local_date, package_name",
+                r => (D: r.GetString(0), N: resolve(r.GetString(1)), Ms: L(r, 2)), DeviceId)
+            .Where(x => x.Ms > 0 && !hidden.Contains(x.N.Key))
+            .Select(x => (x.D, x.N.Key, x.N.Name, x.Ms)));
+    });
+
     public long RowCount() => With(db =>
         (long)(Scalar(db, "SELECT (SELECT COUNT(*) FROM android_segments WHERE device_id = $p0) + (SELECT COUNT(*) FROM android_screen WHERE device_id = $p0)", DeviceId) ?? 0L));
 
