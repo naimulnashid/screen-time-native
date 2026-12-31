@@ -156,12 +156,12 @@ public class ViewTests
     }
 
     [Fact]
-    public void ExpandedHeatmapStartsAtTheEarliestDay()
+    public void ExpandedHeatmapIsFullWidthHoweverShortTheHistory()
     {
         var today = new DateOnly(2026, 10, 1);
         var blocks = Heatmap.Expanded([("2026-06-27", 5L)], today);
-        Assert.Equal("2026-06-27", blocks[0].First);
-        Assert.All(blocks[0].Cells.Where(c => string.CompareOrdinal(c.Date, "2026-06-27") < 0), c => Assert.True(c.Hidden));
+        Assert.Equal("4 Apr - 1 Oct 2026", Heatmap.BlockLabel(Assert.Single(blocks)));
+        Assert.All(blocks[0].Cells.Where(c => string.CompareOrdinal(c.Date, "2026-06-27") < 0), c => Assert.True(!c.Hidden && !c.Known));
         Assert.Equal(1, blocks.Sum(b => b.ActiveDays));
     }
 
