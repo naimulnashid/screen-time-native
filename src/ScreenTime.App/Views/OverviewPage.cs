@@ -58,15 +58,12 @@ public sealed class OverviewPage(PageContext ctx) : IPage
         // All history: no newest day means nothing but gaps was ever recorded.
         if (data.LatestDate is null) return Shell.NoData(ctx);
 
-        // ---- Head: which day the numbers describe, and how long ago they
-        // last moved - so "quiet day" and "the sampler died" never look alike.
-        // The span of history held sits at the right of the same line.
-        var sub = $"Latest data {Format.DayLong(data.LatestDate)}";
-        if (state.Sync?.HoursSinceSuccess is { } h) sub += $" · collected {Format.Relative(h)}";
+        // ---- Head: the span of history held ends on the day the numbers
+        // describe. A dead sampler says so here, so that and a quiet day never look alike.
         var stopped = !state.Sampler.Alive && state.Sampler.Updated is not null;
         var days = $"{data.DaysWithData} day{(data.DaysWithData == 1 ? "" : "s")}";
         var span = data.FirstDate is { } first ? $"{Format.DayShort(first)} – {Format.DayShort(data.LatestDate)} · {days}" : null;
-        page.Children.Add(Parts.PageHead(state.Device.Label, sub, after: stopped ? Ui.Badge("not recording", Ui.BadgeKind.Bad) : null, aside: span));
+        page.Children.Add(Parts.PageHead(state.Device.Label, stopped ? Ui.Badge("not recording", Ui.BadgeKind.Bad) : null, span));
 
         // ---- Score cards. Averaged over days WITH DATA, never the range
         // length: dividing by 30 when the sampler has run for two of them
@@ -116,11 +113,9 @@ public sealed class OverviewPage(PageContext ctx) : IPage
             return Parts.Empty("Nothing synced yet", $"{state.DeviceLabel} has registered but has not sent any screen time. Open Screen Time Reporter on the phone and press Sync now.");
 
         var screen = phone.ScreenEvents;
-        var sub = $"Latest data {Format.DayLong(data.LatestDate)}";
-        if (state.PhoneHoursSinceSuccess is { } h) sub += $" · collected {Format.Relative(h)}";
         var days = $"{data.DaysWithData} day{(data.DaysWithData == 1 ? "" : "s")}";
         var span = data.FirstDate is { } first ? $"{Format.DayShort(first)} – {Format.DayShort(data.LatestDate)} · {days}" : null;
-        page.Children.Add(Parts.PageHead(state.DeviceLabel, sub, aside: span));
+        page.Children.Add(Parts.PageHead(state.DeviceLabel, span: span));
 
         var isToday = data.LatestDate == Core.Data.Time.LocalToday();
         var measure = screen ? "screen on" : "in apps";

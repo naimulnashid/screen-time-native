@@ -67,6 +67,11 @@ public sealed class AppState : IDisposable
     /// <summary>Hours since the shown phone's last upload landed, as of the last reload.</summary>
     public double? PhoneHoursSinceSuccess { get; private set; }
 
+    private DateTime _readAt;
+
+    /// <summary>When the shown device last synced (UTC): a moment, so what is said of it can grow old between reloads.</summary>
+    public DateTime? SyncedAt => (Phone is null ? Sync?.HoursSinceSuccess : PhoneHoursSinceSuccess) is { } hours ? _readAt.AddHours(-hours) : null;
+
     /// <summary>
     /// Show a phone, or this PC with null. Its colours, logos and names are
     /// read afresh: each device has its own, and a name like Camera or
@@ -308,6 +313,7 @@ public sealed class AppState : IDisposable
             // and choosing it has asked for its own read.
             if (!ReferenceEquals(queries, Current)) return;
             Sync = result.Sync;
+            _readAt = DateTime.UtcNow;
             PhoneHoursSinceSuccess = result.PhoneHours;
             // A phone's first upload adds it to the sidebar without a restart.
             Phones = result.Phones;
