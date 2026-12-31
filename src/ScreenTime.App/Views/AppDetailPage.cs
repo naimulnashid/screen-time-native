@@ -84,20 +84,18 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
             ctx.Window.DispatcherQueue.TryEnqueue(() => ctx.Navigate(new Route(PageKind.App, into)));
             return page;
         }
-        var back = Ui.Link("← All apps", () => ctx.Navigate(Back));
-        back.Margin = new Thickness(0, 0, 0, 10);
 
         // All history: no rows means no such app; there is no range to be outside of.
         if (!_exists || _app is null)
         {
-            page.Children.Add(back);
+            page.Children.Add(Parts.BackButton("All apps", () => ctx.Navigate(Back)));
             page.Children.Add(Parts.Empty("No such app", "Nothing in the history resolves to this app."));
             return page;
         }
         // Re-checked here, not just on the table's link: a page of one bar says nothing.
         if (!UsageQueries.EarnsDetailPage(_app.Ms))
         {
-            page.Children.Add(back);
+            page.Children.Add(Parts.BackButton("All apps", () => ctx.Navigate(Back)));
             page.Children.Add(Parts.Empty(_app.Name, $"Only {Format.Duration(_app.Ms)} recorded. A page here would be a single bar, so there is nothing to show over time yet."));
             return page;
         }
@@ -108,10 +106,10 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         // Rename, recolour and logo; no hide or merge, which belong to By App.
         var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, alwaysVisible: true);
         var phone = state.Phone is not null;
-        var head = Parts.PageHead(app.Name, phone
+        var head = Parts.SubpageHead("All apps", () => ctx.Navigate(Back), app.Name, phone
                 ? $"{Format.Percent(app.Share)} of all time in apps{(app.System ? " · system app" : "")}"
                 : $"{Format.Percent(app.Share)} of all active time{(app.System ? " · Windows component" : "")}",
-            before: back, titleExtra: mark, titleAfter: menu);
+            mark, menu);
         AppActions.AcceptLogoDrop(ctx, head, app.Name);
         page.Children.Add(head);
 
