@@ -104,7 +104,7 @@ public sealed class AppDetailPage(PageContext ctx, string key) : IPage
         var state = ctx.State;
         var mark = AppIconView.Create(app.Name, state.Colors, state.Icons, 30);
         // Rename, recolour and logo; no hide or merge, which belong to By App.
-        var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, alwaysVisible: true);
+        var menu = AppActions.Menu(ctx, app.Key, app.Name, app.BaseName, onPage: true);
         var phone = state.Phone is not null;
         var head = Parts.SubpageHead("All apps", () => ctx.Navigate(Back), app.Name, phone
                 ? $"{Format.Percent(app.Share)} of all time in apps{(app.System ? " · system app" : "")}"
