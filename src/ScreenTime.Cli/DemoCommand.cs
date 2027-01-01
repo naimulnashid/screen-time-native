@@ -73,7 +73,9 @@ public static class DemoCommand
     {
         var outDir = Path.GetFullPath(args.Length > 0 && !args[0].StartsWith("--", StringComparison.Ordinal) ? args[0] : "demo-data");
         var logosArg = Array.IndexOf(args, "--logos");
-        var logosFrom = logosArg >= 0 && logosArg + 1 < args.Length ? args[logosArg + 1] : null;
+        // Without it, this PC's own data folder when it has one.
+        var logosFrom = logosArg >= 0 && logosArg + 1 < args.Length ? args[logosArg + 1]
+            : Core.AppPaths.DataDir is { } own && Directory.Exists(Core.AppPaths.LogosDir(own)) ? Core.AppPaths.LogosDir(own) : null;
         // --days: a longer history than the README's, on both devices, for a
         // capture that needs the whole six-month heat map filled.
         var daysArg = Array.IndexOf(args, "--days");
@@ -262,6 +264,16 @@ public static class DemoCommand
             var sent = Time.Iso(t);
             var landed = Time.Iso(t.AddMinutes(Between(1, 15)));
             var stored = (long)Between(20, 160);
+            if (t == times[9])
+            {
+                Core.Phones.PhoneIngest.LogRun(db, "00000000-demo-phone", "android-inbox", sent, new SyncResult
+                {
+                    Status = "failed",
+                    DurationMs = 11,
+                    Error = "the upload was cut short: unexpected end of data",
+                }, landed);
+                continue;
+            }
             Core.Phones.PhoneIngest.LogRun(db, "00000000-demo-phone", "android-inbox", sent, new SyncResult
             {
                 Status = "success",
