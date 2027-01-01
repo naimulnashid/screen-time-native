@@ -6,7 +6,8 @@
 .DESCRIPTION
   ONE TASK, UNELEVATED
 
-    Screen Time Native Sampler    at every sign-in, as you, not elevated.
+    Screen Time Native Sampler    at every sign-in, and every hour in case it
+                                  has stopped; as you, not elevated.
                                   Runs the installed ScreenTime.exe --sample,
                                   which records the foreground app every 2 s
                                   and saves to the database every 15 minutes.
@@ -51,8 +52,11 @@ if ($Unregister) {
 if (-not $Exe -or -not (Test-Path -LiteralPath $Exe)) { throw "The app is not at '$Exe'." }
 
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-# RestartCount brings a crashed sampler back within a minute. StartWhenAvailable
-# is deliberately NOT set: a missed sign-in is not something to catch up on.
+# RestartCount brings a crashed sampler back within a minute, three times. After
+# that, or when something ended it, the hourly start does; while it runs, IgnoreNew
+# makes that start do nothing. StartWhenAvailable is deliberately NOT set: a missed
+# start is not something to catch up on.
+$hourly = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Hours 1)
 $settings = New-ScheduledTaskSettingsSet `
   -AllowStartIfOnBatteries `
   -DontStopIfGoingOnBatteries `
@@ -64,12 +68,12 @@ $settings = New-ScheduledTaskSettingsSet `
 
 Register-ScheduledTask -TaskName $taskName `
   -Action (New-ScheduledTaskAction -Execute $Exe -Argument '--sample' -WorkingDirectory (Split-Path $Exe)) `
-  -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
+  -Trigger @((New-ScheduledTaskTrigger -AtLogOn -User $user), $hourly) `
   -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) `
   -Settings $settings `
   -Description 'Records which application is in the foreground, for Screen Time. Runs unelevated; captures no window titles.' `
   -Force | Out-Null
-Write-Host "Registered '$taskName' - at sign-in, not elevated, no time limit."
+Write-Host "Registered '$taskName' - at sign-in and hourly if it stopped, not elevated, no time limit."
 
 if ($Start) {
   Start-ScheduledTask -TaskName $taskName

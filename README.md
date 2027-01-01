@@ -353,8 +353,8 @@ flowchart TD
 
 ### How recording works
 
-- **Screen Time Native Sampler** starts at every sign-in, as you, unelevated
-  and without a window. Every two seconds it asks Windows which window is in
+- **Screen Time Native Sampler** starts at every sign-in, and within the hour
+  if it ever stops, as you, unelevated and without a window. Every two seconds it asks Windows which window is in
   front and whether the session is locked, and writes each span to a small
   file when the foreground changes. Every 15 minutes it saves those spans into
   the database and, at most hourly, writes a backup beside it.

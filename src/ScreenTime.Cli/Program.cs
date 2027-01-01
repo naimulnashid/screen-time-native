@@ -127,7 +127,7 @@ public static class Program
         Console.WriteLine($"sampler     : {AppPaths.SamplerDir}");
         Console.WriteLine($"logs        : {AppPaths.LogsDir}");
         var info = ScheduledTasks.Query(ScheduledTasks.SamplerTask);
-        Console.WriteLine($"task        : {ScheduledTasks.SamplerTask}: {(info.Exists ? $"registered, {(info.Running ? "running" : "not running")}, last start {info.LastRunUtc?.ToLocalTime():yyyy-MM-dd HH:mm}" : "NOT registered")}");
+        Console.WriteLine($"task        : {ScheduledTasks.SamplerTask}: {(info.Exists ? $"registered, {(info.Running ? "running" : "not running")}, last tried {info.LastRunUtc?.ToLocalTime():yyyy-MM-dd HH:mm}" : "NOT registered")}");
         return 0;
     }
 

@@ -85,7 +85,7 @@ public sealed class SyncPage(PageContext ctx) : IPage
             };
             var alert = Parts.Alert("The sampler is not running",
                 $"No heartbeat {(_sampler.Updated is { } u ? "since " + Format.DateTimeLocal(u) : "yet")}. It records only while it runs and nothing backfills, so time passing now is time lost.",
-                $"It starts at every sign-in. Its log is in `{AppPaths.LogsDir}`.");
+                $"It starts at every sign-in, and every hour if it has stopped. Its log is in `{AppPaths.LogsDir}`.");
             ((StackPanel)alert.Child).Children.Add(start);
             page.Children.Add(alert);
         }
@@ -206,14 +206,14 @@ public sealed class SyncPage(PageContext ctx) : IPage
             table.AddRow([
                 DataTable.Cell(ScheduledTasks.SamplerTask, numeric: false),
                 DataTable.Cell("you, not elevated", OnyxTheme.TextDimBrush, numeric: false),
-                DataTable.Cell(t.LastRunUtc is { } at ? Format.DateTimeLocal(Core.Data.Time.Iso(at)) : "—", OnyxTheme.TextDimBrush),
+                // The sampler's own word: the task's last start is the hourly one, which finds it running.
+                DataTable.Cell((_sampler.Alive ? _sampler.Started : null) is { } at ? Format.DateTimeLocal(at) : "—", OnyxTheme.TextDimBrush),
                 DataTable.Cell(t.Running ? "running" : "not running", t.Running ? OnyxTheme.SuccessBrush : OnyxTheme.DangerBrush),
-                // 0x41301 is "currently running", the normal answer for a task that never finishes.
-                DataTable.Cell(t.LastResult is 0 or 0x41301 ? "OK" : $"0x{t.LastResult:X}", t.LastResult is 0 or 0x41301 ? OnyxTheme.SuccessBrush : OnyxTheme.DangerBrush),
+                DataTable.Cell(t.ResultIsFine ? "OK" : $"0x{t.LastResult:X}", t.ResultIsFine ? OnyxTheme.SuccessBrush : OnyxTheme.DangerBrush),
             ]);
         }
         return Ui.Panel("Scheduled task",
-            "Starts the sampler at every sign-in and keeps it running, with no time limit. It needs no elevation: reading which window is in front is something any program may do.",
+            "Starts the sampler at every sign-in, and every hour in case it has stopped, with no time limit. It needs no elevation: reading which window is in front is something any program may do.",
             null, table.Build());
     }
 }

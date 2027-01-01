@@ -10,6 +10,15 @@ namespace ScreenTime.Core.Tests;
 
 public class IngestTests
 {
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(0x41301, true)]                     // running
+    [InlineData(unchecked((int)0x800710E0), true)]  // the hourly start, while it runs
+    [InlineData(1, false)]
+    [InlineData(unchecked((int)0x80070002), false)] // the exe is gone
+    public void ATaskResultIsFineWhileTheSamplerRuns(int result, bool fine) =>
+        Assert.Equal(fine, new TaskInfo(true, true, null, result, null).ResultIsFine);
+
     private const string Code = @"C:\Users\x\AppData\Local\Programs\Microsoft VS Code\Code.exe";
     private const string Chrome = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
 

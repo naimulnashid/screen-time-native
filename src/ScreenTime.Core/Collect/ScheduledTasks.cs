@@ -3,7 +3,14 @@ using System.Runtime.InteropServices;
 namespace ScreenTime.Core.Collect;
 
 /// <summary>What Task Scheduler knows about one task.</summary>
-public sealed record TaskInfo(bool Exists, bool Running, DateTime? LastRunUtc, int LastResult, DateTime? NextRunUtc);
+public sealed record TaskInfo(bool Exists, bool Running, DateTime? LastRunUtc, int LastResult, DateTime? NextRunUtc)
+{
+    /// <summary>
+    /// Whether the last result is a good one: ended well, running now, or not
+    /// started because it runs already, which is what the hourly start gets.
+    /// </summary>
+    public bool ResultIsFine => LastResult is 0 or 0x41301 or unchecked((int)0x800710E0);
+}
 
 /// <summary>
 /// The app's one scheduled task, through Task Scheduler's own COM API rather
