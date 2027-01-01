@@ -26,8 +26,8 @@ own screen time here through an encrypted cloud inbox.
 **[Watch the tour](https://screen-time-native-site.vercel.app/#tour)** (1:50, narrated, with captions).
 
 Every page, top to bottom, on an invented history (`screentime demo-data`) -
-an invented laptop and phone, nobody's real usage, as in the tour. App logos are not shipped: `--logos` borrows the ones
-you have added, for the demo's own apps only, and a fresh install shows each
+an invented laptop and phone, nobody's real usage, as in the tour. App logos are not shipped: the demo borrows the ones
+you have added (or those in a `--logos` folder), for its own apps only, and a fresh install shows each
 app's colour swatch until you add some. Each image follows your GitHub theme.
 
 <details open>
@@ -95,7 +95,7 @@ app's colour swatch until you add some. Each image follows your GitHub theme.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/phone-sync-status-light.webp">
-  <img src="docs/screenshots/phone-sync-status.webp" alt="A phone's Sync Status: how many hours back the phone's events reach, when its last upload was sent and landed, and what is stored; and the run history of uploads through the cloud inbox">
+  <img src="docs/screenshots/phone-sync-status.webp" alt="A phone's Sync Status: how many hours back the phone's events reach, when its last upload was sent and landed, and what is stored; the week's one failed upload and its error; and the run history of uploads through the cloud inbox">
 </picture>
 
 </details>
